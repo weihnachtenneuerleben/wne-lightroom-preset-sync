@@ -1,0 +1,62 @@
+# WNE Preset Sync
+
+Lightroom-Classic-Plugin für das Fototeam von [Weihnachten neu erleben](https://weihnachten-neu-erleben.de/). Es holt die gemeinsamen Presets aus [wne-lightroom-presets](https://github.com/weihnachtenneuerleben/wne-lightroom-presets), legt sie an die richtigen Stellen und setzt in den Export-Presets deinen Namen für den Dateinamen ein.
+
+## Installation (einmalig)
+
+1. Unter [Releases](https://github.com/weihnachtenneuerleben/wne-lightroom-preset-sync/releases) die neueste `WNEPresetSync-….zip` laden und entpacken.
+2. Den Ordner `WNEPresetSync.lrplugin` an einen festen Ort legen, z. B. `Dokumente/Lightroom Plugins`.
+3. Lightroom Classic: **Datei > Zusatzmodul-Manager > Hinzufügen**, Ordner `WNEPresetSync.lrplugin` wählen.
+
+## Benutzung
+
+**Bibliothek > Zusatzmoduloptionen > WNE Preset Sync…** öffnet ein Fenster:
+
+- **Dein Name**: Vor- und Nachname (Pflichtfelder). Er landet in jedem exportierten Dateinamen, z. B. `20271210-193015-ErikaMustermann-IMG_0001.jpg`.
+- **Presets**: Stand jedes Presets auf diesem Rechner.
+- **Installieren / aktualisieren** bringt alles auf den Stand des Pakets. Entwicklungs-Presets erscheinen nach einem **Neustart** von Lightroom, Export-Presets sofort.
+- **Erneut prüfen** fragt GitHub nach einem neueren Paket.
+
+Am besten vor jedem Event-Tag einmal öffnen, zusammen mit dem Uhrzeit-Abgleich der Kameras.
+
+## Woher die Presets kommen
+
+1. Neuestes Release von [wne-lightroom-presets](https://github.com/weihnachtenneuerleben/wne-lightroom-presets). Es wird einmal heruntergeladen und unter `Adobe/Lightroom/WNE Preset Sync/Paket` zwischengespeichert.
+2. Ohne Internet: das zuletzt heruntergeladene Paket.
+3. Sonst: das im Plugin mitgelieferte Paket (`presets/`).
+
+Unten im Fenster steht, welches Paket gerade gilt.
+
+## Was das Plugin auf dem Rechner tut
+
+| Art | Ziel (Mac) | Ziel (Windows) |
+| --- | --- | --- |
+| Entwicklung (.xmp) | `~/Library/Application Support/Adobe/CameraRaw/Settings/WNE` | `%APPDATA%\Adobe\CameraRaw\Settings\WNE` |
+| Export (.lrtemplate) | `~/Library/Application Support/Adobe/Lightroom/Export Presets/WNE` | `%APPDATA%\Adobe\Lightroom\Export Presets\WNE` |
+
+- Es schreibt nur in die Unterordner `WNE`. Eigene Presets bleiben unberührt.
+- Ein Preset, das mit gleicher Kennung schon an anderer Stelle liegt, wird übersprungen, damit es nicht doppelt erscheint (Aufräumen folgt).
+- Eine WNE-Datei mit anderem Inhalt wird vor dem Überschreiben nach `Adobe/Lightroom/WNE Preset Sync/Backup/<Zeitpunkt>` gesichert.
+- Metadata Wrangler und Bulk Develop von Jeffrey Friedl werden nur gesucht, nicht installiert.
+- Nicht erkannt wird „Vorgaben mit Katalog speichern“: Dann liegen Presets beim Katalog.
+
+## Für die Teamleitung
+
+**Presets ändern:** im Repo [wne-lightroom-presets](https://github.com/weihnachtenneuerleben/wne-lightroom-presets), Anleitung dort. Erst ein neues Release kommt bei den Fotografen an.
+
+**Plugin veröffentlichen:**
+
+1. Version in `WNEPresetSync.lrplugin/Info.lua` erhöhen.
+2. `presets/` mit dem neuesten Preset-Release abgleichen (Rückfall ohne Internet) und `presets/VERSION` anpassen.
+3. `sh tools/zip-plugin.sh` erzeugt `dist/WNEPresetSync-<Version>.zip`.
+4. Release mit Tag `v<Version>` anlegen und die Zip anhängen.
+
+## Tests
+
+```
+lua test/logic_test.lua
+```
+
+## Lizenz
+
+MIT, siehe [LICENSE](LICENSE).

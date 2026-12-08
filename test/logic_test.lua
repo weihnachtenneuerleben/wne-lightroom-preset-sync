@@ -1,0 +1,59 @@
+-- lua test/logic_test.lua  (aus dem Repo-Ordner)
+package.path = 'WNEPresetSync.lrplugin/?.lua;' .. package.path
+local L = require 'PresetLogic'
+local function read(p) local f = assert(io.open(p, 'rb')) local s = f:read('*a') f:close() return s end
+local n = 0
+local function eq(a, b, msg) n = n + 1; assert(a == b, msg .. ': ' .. tostring(a) .. ' ~= ' .. tostring(b)) end
+
+eq(L.presetId('develop', read('WNEPresetSync.lrplugin/presets/develop/WNE farbe.xmp')), '60F806ED0C6A4440AF9C3C7A017A185E', 'UUID farbe')
+eq(L.presetId('develop', read('WNEPresetSync.lrplugin/presets/develop/WNE b&w 2025.xmp')), '8E3A56FD5E2247B2BB983393A1A61A64', 'UUID b&w')
+eq(L.presetId('export', read('WNEPresetSync.lrplugin/presets/export/WNE Social Media.lrtemplate')), '55DFC13A-B09D-49B3-ABE2-536E5A1367C9', 'id Social')
+eq(L.presetId('export', read('WNEPresetSync.lrplugin/presets/export/WNE raw.lrtemplate')), '4CBE3973-8440-47DD-8EEC-8C6A17E8DB66', 'id raw')
+eq(L.decide('a', nil, nil), 'install', 'neu')
+eq(L.decide('a', 'a', nil), 'current', 'gleich')
+eq(L.decide('a', 'b', nil), 'update', 'anders')
+eq(L.decide('a', nil, '/x'), 'elsewhere', 'anderswo')
+local fr = L.findFriedl({ 'metadatawrangler-jfriedl.lrplugin', 'bulk-develop-jfriedl.lrplugin' })
+eq(fr.wrangler and fr.bulk, true, 'Friedl')
+eq(L.fileName('Erika', 'Mustermann'), 'ErikaMustermann', 'Name')
+eq(L.fileName('Jürgen', 'Müller-Weiß'), 'JuergenMueller-Weiss', 'Umlaute')
+local social = read('WNEPresetSync.lrplugin/presets/export/WNE Social Media.lrtemplate')
+eq(L.nameFromPreset(social), 'VornameNachname', 'Platzhalter im Preset')
+eq(L.nameFromPreset(L.personalize(social, 'AnnaBeispiel')), 'AnnaBeispiel', 'Personalisieren')
+eq(L.versionOfInfo(read('WNEPresetSync.lrplugin/Info.lua')), '0.4.0', 'Version aus Info.lua')
+local R = require 'Report'
+local function out(states)
+	local res = {}
+	for i, st in ipairs(states) do res[i] = { item = { kind = i == 1 and 'develop' or 'export' }, state = st } end
+	return { results = res, packageVersion = 'x', changed = false }
+end
+eq(select(2, R.headline(out({ 'current', 'current' }), false, false)), 'Alles aktuell', 'Kopf aktuell')
+eq(select(2, R.headline(out({ 'install', 'update' }), false, false)), '2 Presets fehlen oder sind veraltet', 'Kopf offen')
+eq(select(2, R.headline(out({ 'current', 'current' }), false, true)), 'Bitte deinen Namen eintragen', 'Kopf Name')
+eq((R.row({ item = { kind = 'export' }, state = 'current' }, true)), 'wait', 'Export ohne Name')
+eq((R.row({ item = { kind = 'develop' }, state = 'update' }, true)), 'warn', 'Entwicklung veraltet')
+-- Paket
+local man = read('WNEPresetSync.lrplugin/presets/manifest.txt')
+local items = assert(L.parseManifest(man))
+eq(#items, 5, 'Manifest: 5 Presets')
+eq(items[2].file, 'develop/WNE b&w 2025.xmp', 'Manifest: Pfad')
+eq(items[2].name, '0 b&w neu', 'Manifest: Anzeigename')
+eq((L.parseManifest('export | ../../evil.lrtemplate | x')), nil, 'Manifest: kein ..')
+eq((L.parseManifest('develop | export/x.xmp | x')), nil, 'Manifest: falscher Ordner')
+eq((L.parseManifest('develop | develop/x.lrtemplate | x')), nil, 'Manifest: falsche Endung')
+eq((L.parseManifest('# nur Kommentar')), nil, 'Manifest: leer')
+eq(L.releaseTag('{"url":"x","tag_name": "2026.12.1","name":"y"}'), '2026.12.1', 'Release-Tag')
+eq(L.releaseTag('{"tag_name":"../x"}'), nil, 'Release-Tag ungültig')
+eq(L.urlPath('develop/WNE b&w 2025.xmp'), 'develop/WNE%20b%26w%202025.xmp', 'URL-Pfad')
+for _, it in ipairs(items) do
+	local f = io.open('WNEPresetSync.lrplugin/presets/' .. it.file, 'rb')
+	eq(f ~= nil, true, 'Datei vorhanden: ' .. it.file)
+	if f then f:close() end
+end
+local R2 = require 'Report'
+local o = out({ 'installed', 'current' }); o.changed = true; o.changedDevelop = true
+eq(select(3, R2.headline(o, true, false)):find('neu starten') ~= nil, true, 'Neustart bei Entwicklung')
+o.changedDevelop = false
+eq(select(3, R2.headline(o, true, false)):find('kein Neustart') ~= nil, true, 'kein Neustart bei Export')
+eq(R2.source({ version = '2026.12.1', source = 'bundled', note = 'offline' }), 'Paket 2026.12.1 im Plugin mitgeliefert (offline)', 'Quelle')
+print('OK, ' .. n .. ' Tests')

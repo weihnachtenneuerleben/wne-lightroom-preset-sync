@@ -1,0 +1,354 @@
+--[[----------------------------------------------------------------------------
+MainDialog.lua
+Bibliothek/Datei > Zusatzmoduloptionen > WNE Preset Sync...
+Ein Fenster: zeigt den Stand und bietet alle Aktionen an.
+------------------------------------------------------------------------------]]
+
+local LrBinding = import 'LrBinding'
+local LrColor = import 'LrColor'
+local LrDialogs = import 'LrDialogs'
+local LrFileUtils = import 'LrFileUtils'
+local LrFunctionContext = import 'LrFunctionContext'
+local LrHttp = import 'LrHttp'
+local LrPathUtils = import 'LrPathUtils'
+local LrPrefs = import 'LrPrefs'
+local LrTasks = import 'LrTasks'
+local LrView = import 'LrView'
+
+local PresetLogic = require 'PresetLogic'
+local Report = require 'Report'
+local Source = require 'Source'
+local Sync = require 'Sync'
+
+local HOME = 'https://weihnachten-neu-erleben.de/'
+local GRAY = LrColor(0.55, 0.55, 0.55)
+local KIND = { develop = 'Entwicklungs-Presets', export = 'Export-Presets', filter = 'Filter-Presets' }
+
+local function icon(name)
+	return _PLUGIN:resourceId('status-' .. name .. '.png')
+end
+
+-- Version des Plugins aus Info.lua, z. B. "0.3.0"
+local function pluginVersion()
+	local text = LrFileUtils.readFile(LrPathUtils.child(_PLUGIN.path, 'Info.lua'))
+	return PresetLogic.versionOfInfo(text) or '?'
+end
+
+-- Pflichtfelder: Vor- und Nachname müssen beide etwas Verwertbares enthalten
+local function filled(v)
+	return PresetLogic.fileName(v or '', '') ~= ''
+end
+
+local function nameComplete(first, last)
+	return filled(first) and filled(last)
+end
+
+local function notBusy()
+	return LrView.bind { key = 'busy', transform = function(v) return not v end }
+end
+
+-- Installieren nur, wenn nichts läuft, beide Pflichtfelder gefüllt sind und es etwas zu tun gibt
+local function canInstall()
+	return LrView.bind {
+		keys = { 'busy', 'firstName', 'lastName', 'pending' },
+		operation = function(_, values)
+			return not values.busy and (values.pending or 0) > 0
+				and nameComplete(values.firstName, values.lastName)
+		end,
+	}
+end
+
+-- Überschrift über einem Kasten, wie bei Capture Time Sync
+local function section(f, title, box)
+	box.fill_horizontal = 1
+	box.spacing = box.spacing or f:control_spacing()
+	return f:column {
+		spacing = f:label_spacing(),
+		fill_horizontal = 1,
+		f:static_text { title = title, font = { name = '<system/bold>', size = 13 } },
+		f:group_box(box),
+	}
+end
+
+-- Zeile mit Symbol, Name und Zustand; Zusatzzeile (Pfad, Fehler) nur bei Bedarf
+local function statusRow(f, key, label)
+	return f:column {
+		spacing = 2,
+		fill_horizontal = 1,
+		f:row {
+			spacing = f:label_spacing(),
+			f:picture { value = LrView.bind(key .. 'Icon') },
+			f:static_text { title = label, width = LrView.share 'labelCol' },
+			f:static_text { title = LrView.bind(key .. 'Text'), fill_horizontal = 1 },
+		},
+		f:static_text {
+			title = LrView.bind(key .. 'Detail'),
+			visible = LrView.bind { key = key .. 'Detail', transform = function(v) return v ~= nil and v ~= '' end },
+			font = '<system/small>',
+			text_color = GRAY,
+			fill_horizontal = 1,
+		},
+	}
+end
+
+LrTasks.startAsyncTask(function()
+	LrFunctionContext.callWithContext('WNEPresetSync', function(context)
+		LrDialogs.attachErrorDialogToFunctionContext(context)
+		local props = LrBinding.makePropertyTable(context)
+
+		-- Paket holen (GitHub, sonst zwischengespeichert, sonst mitgeliefert)
+		local progress = LrDialogs.showModalProgressDialog {
+			title = 'WNE Preset Sync',
+			caption = 'Hole die aktuellen Presets von GitHub ...',
+			functionContext = context,
+		}
+		local pkg, why = Source.load()
+		progress:done()
+		if not pkg then
+			LrDialogs.message('WNE Preset Sync', 'Kein Preset-Paket gefunden: ' .. tostring(why), 'critical')
+			return
+		end
+		local items = pkg.items
+
+		-- Name für den Dateinamen: einmal eingeben, das Plugin merkt ihn sich
+		local prefs = LrPrefs.prefsForPlugin()
+		props.firstName = prefs.firstName or ''
+		props.lastName = prefs.lastName or ''
+
+		local function currentName()
+			return PresetLogic.fileName(props.firstName, props.lastName)
+		end
+
+		local function nameMissing()
+			return not nameComplete(props.firstName, props.lastName)
+		end
+
+		-- Anfangszustand: alles wird geprüft
+		local function waiting()
+			props.headIcon = icon('wait')
+			props.headText = 'Prüfe die Presets ...'
+			props.headSub = ' '
+			for i = 1, #items do
+				props['p' .. i .. 'Icon'] = icon('wait')
+				props['p' .. i .. 'Text'] = 'wird geprüft'
+				props['p' .. i .. 'Detail'] = ''
+			end
+			props.wranglerIcon, props.wranglerText = icon('wait'), 'wird geprüft'
+			props.bulkIcon, props.bulkText = icon('wait'), 'wird geprüft'
+		end
+
+		-- Ergebnis von Sync.run ins Fenster übertragen
+		local function show(out, applied)
+			local missing = nameMissing()
+			local hi, ht, hs = Report.headline(out, applied, missing)
+			props.headIcon, props.headText, props.headSub = icon(hi), ht, hs
+			for i, r in ipairs(out.results) do
+				local ic, text, detail = Report.row(r, missing)
+				props['p' .. i .. 'Icon'] = icon(ic)
+				props['p' .. i .. 'Text'] = text
+				props['p' .. i .. 'Detail'] = detail ~= '' and ('vorhanden: ' .. detail) or ''
+			end
+			props.wranglerIcon = icon(out.friedl.wrangler and 'ok' or 'warn')
+			props.wranglerText = out.friedl.wrangler and 'installiert' or 'fehlt, wird für das Datumsstichwort gebraucht'
+			props.bulkIcon = icon(out.friedl.bulk and 'ok' or 'warn')
+			props.bulkText = out.friedl.bulk and 'installiert' or 'fehlt'
+			props.sourceText = Report.source(pkg)
+			props.pending = applied and 0 or Report.pending(out)
+		end
+
+		-- reload: Paket neu von GitHub holen (Schaltfläche „Erneut prüfen“)
+		local function check(reload)
+			props.busy = true
+			if reload then
+				local fresh = Source.load()
+				if fresh and PresetLogic.sameItems(fresh.items, items) then
+					pkg = fresh
+				elseif fresh then
+					props.busy = false
+					LrDialogs.message('WNE Preset Sync', 'Das Paket auf GitHub enthält jetzt andere Presets. Bitte das Fenster schließen und neu öffnen.', 'info')
+					return
+				end
+			end
+			show(Sync.run(false, currentName(), pkg), false)
+			props.busy = false
+		end
+
+		local function install()
+			if nameMissing() then
+				LrDialogs.message('WNE Preset Sync', 'Vorname und Nachname sind Pflichtfelder. Der Name steht in jedem exportierten Dateinamen.', 'warning')
+				return
+			end
+			prefs.firstName = props.firstName
+			prefs.lastName = props.lastName
+			check()
+			if props.pending == 0 then
+				LrDialogs.message('WNE Preset Sync', 'Alles ist aktuell, es gibt nichts zu installieren.', 'info')
+				return
+			end
+			local answer = LrDialogs.confirm('WNE-Presets installieren?',
+				string.format('%d Preset(s) werden in die Unterordner „WNE“ gelegt. Vorhandene WNE-Presets mit anderem Inhalt werden vorher gesichert. Eigene Presets bleiben unberührt.', props.pending),
+				'Installieren', 'Abbrechen')
+			if answer ~= 'ok' then return end
+			props.busy = true
+			show(Sync.run(true, currentName(), pkg), true)
+			props.busy = false
+		end
+
+		props.busy = true
+		props.pending = 0
+		props.sourceText = Report.source(pkg)
+		waiting()
+
+		-- Name geändert: kurz warten, bis fertig getippt ist, dann neu prüfen
+		local typing = 0
+		local function nameChanged()
+			typing = typing + 1
+			local mine = typing
+			LrTasks.startAsyncTask(function()
+				LrTasks.sleep(0.7)
+				if mine == typing and not props.busy then check() end
+			end)
+		end
+		props:addObserver('firstName', nameChanged)
+		props:addObserver('lastName', nameChanged)
+
+		local f = LrView.osFactory()
+
+		-- Presets nach Art gruppiert, in der Reihenfolge des Pakets
+		local presetBox = { spacing = f:label_spacing() }
+		local lastKind
+		for i, item in ipairs(items) do
+			if item.kind ~= lastKind then
+				if lastKind then presetBox[#presetBox + 1] = f:spacer { height = 6 } end
+				presetBox[#presetBox + 1] = f:static_text {
+					title = KIND[item.kind] or item.kind,
+					font = '<system/small/bold>',
+					text_color = GRAY,
+				}
+				lastKind = item.kind
+			end
+			presetBox[#presetBox + 1] = statusRow(f, 'p' .. i, item.name)
+		end
+
+		local contents = f:column {
+			bind_to_object = props,
+			spacing = f:control_spacing(),
+			fill_horizontal = 1,
+			width = 640,
+
+			-- Kopf: Icon, Titel, Ergebnis auf einen Blick
+			f:row {
+				spacing = f:control_spacing() * 2,
+				f:picture { value = _PLUGIN:resourceId('icon.png') },
+				f:column {
+					spacing = f:label_spacing(),
+					fill_horizontal = 1,
+					f:static_text { title = 'WNE Preset Sync', font = { name = '<system/bold>', size = 17 } },
+					f:row {
+						spacing = f:label_spacing(),
+						f:picture { value = LrView.bind 'headIcon' },
+						f:static_text { title = LrView.bind 'headText', font = '<system/bold>', fill_horizontal = 1 },
+					},
+					f:static_text { title = LrView.bind 'headSub', font = '<system/small>', text_color = GRAY, fill_horizontal = 1 },
+				},
+			},
+
+			section(f, 'Dein Name', {
+				f:row {
+					spacing = f:label_spacing(),
+					f:static_text { title = 'Vorname*' },
+					f:edit_field { value = LrView.bind 'firstName', width_in_chars = 14, immediate = true },
+					f:spacer { width = 10 },
+					f:static_text { title = 'Nachname*' },
+					f:edit_field { value = LrView.bind 'lastName', width_in_chars = 14, immediate = true },
+				},
+				f:static_text {
+					title = LrView.bind {
+						keys = { 'firstName', 'lastName' },
+						operation = function(_, values)
+							if not nameComplete(values.firstName, values.lastName) then
+								return '* Pflichtfelder. Der Name kommt in jeden exportierten Dateinamen.'
+							end
+							return 'Dateiname beim Export: 20271210-193015-'
+								.. PresetLogic.fileName(values.firstName, values.lastName) .. '-IMG_0001.jpg'
+						end,
+					},
+					font = '<system/small>',
+					text_color = GRAY,
+					fill_horizontal = 1,
+				},
+			}),
+
+			section(f, 'Presets', presetBox),
+
+			section(f, 'Zusatzmodule von Jeffrey Friedl', {
+				spacing = f:label_spacing(),
+				f:row {
+					spacing = f:label_spacing(),
+					f:picture { value = LrView.bind 'wranglerIcon' },
+					f:static_text { title = 'Metadata Wrangler', width = LrView.share 'labelCol' },
+					f:static_text { title = LrView.bind 'wranglerText', fill_horizontal = 1 },
+				},
+				f:row {
+					spacing = f:label_spacing(),
+					f:picture { value = LrView.bind 'bulkIcon' },
+					f:static_text { title = 'Bulk Develop', width = LrView.share 'labelCol' },
+					f:static_text { title = LrView.bind 'bulkText', fill_horizontal = 1 },
+				},
+			}),
+
+			-- Aktionen: Hauptaktion rechts
+			f:row {
+				fill_horizontal = 1,
+				f:push_button {
+					title = 'Erneut prüfen',
+					enabled = notBusy(),
+					action = function() LrTasks.startAsyncTask(function() check(true) end) end,
+				},
+				f:push_button { title = 'Aufräumen (folgt)', enabled = false, action = function() end },
+				f:push_button { title = 'Rückgängig (folgt)', enabled = false, action = function() end },
+				f:spacer { fill_horizontal = 1 },
+				f:push_button {
+					title = 'Installieren / aktualisieren',
+					enabled = canInstall(),
+					action = function() LrTasks.startAsyncTask(install) end,
+				},
+			},
+			f:static_text {
+				title = 'Hinweis: Ist „Vorgaben mit Katalog speichern“ aktiv, liegen Presets beim Katalog und werden noch nicht erkannt.',
+				font = '<system/small>',
+				text_color = GRAY,
+				fill_horizontal = 1,
+			},
+
+			f:separator { fill_horizontal = 1 },
+
+			-- Fuß: Link zum Verein, Paket und Version
+			f:row {
+				fill_horizontal = 1,
+				f:push_button {
+					title = 'weihnachten-neu-erleben.de',
+					size = 'small',
+					action = function() LrHttp.openUrlInBrowser(HOME) end,
+				},
+				f:spacer { fill_horizontal = 1 },
+				f:static_text {
+					title = LrView.bind {
+						key = 'sourceText',
+						transform = function(v) return tostring(v) .. '   ·   Plugin ' .. pluginVersion() end,
+					},
+					font = '<system/small>',
+					text_color = GRAY,
+				},
+			},
+		}
+
+		LrTasks.startAsyncTask(function() check(false) end)
+		LrDialogs.presentModalDialog {
+			title = 'WNE Preset Sync',
+			contents = contents,
+			actionVerb = 'Schließen',
+			cancelVerb = '< exclude >',
+		}
+	end)
+end)
