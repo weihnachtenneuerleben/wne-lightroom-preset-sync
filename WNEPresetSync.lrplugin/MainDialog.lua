@@ -6,7 +6,6 @@ Ein Fenster: zeigt den Stand und bietet alle Aktionen an.
 
 local LrBinding = import 'LrBinding'
 local LrColor = import 'LrColor'
-local LrDate = import 'LrDate'
 local LrDialogs = import 'LrDialogs'
 local LrFileUtils = import 'LrFileUtils'
 local LrFunctionContext = import 'LrFunctionContext'
@@ -20,12 +19,10 @@ local PresetLogic = require 'PresetLogic'
 local Report = require 'Report'
 local Source = require 'Source'
 local Sync = require 'Sync'
+local Update = require 'Update'
 
 local HOME = 'https://weihnachten-neu-erleben.de/'
 local GRAY = LrColor(0.55, 0.55, 0.55)
--- so lange gilt eine Abfrage der Plugin-Version (GitHub erlaubt ohne Anmeldung
--- 60 Abfragen je Stunde und Internetanschluss, beim Event teilen sich alle das WLAN)
-local PLUGIN_CHECK_SECONDS = 6 * 3600
 local KIND = { develop = 'Entwicklungs-Presets', export = 'Export-Presets', filter = 'Filter-Presets' }
 
 local function icon(name)
@@ -162,20 +159,24 @@ LrTasks.startAsyncTask(function()
 
 		-- Neue Plugin-Version? Ergebnis wird gemerkt, force fragt sofort neu.
 		-- Ohne Verbindung bleibt es still beim letzten bekannten Stand.
+		local pluginTag
 		local function checkPlugin(force)
-			local now = LrDate.currentTime()
-			local tag = prefs.pluginTag
-			if force or not tag or not prefs.pluginCheckedAt or now - prefs.pluginCheckedAt > PLUGIN_CHECK_SECONDS then
-				local fresh = Source.pluginTag()
-				if fresh then
-					tag = fresh
-					prefs.pluginTag = fresh
-					prefs.pluginCheckedAt = now
-				end
+			local res = Update.check(force)
+			pluginTag = res.tag
+			props.pluginUpdate = res.newer and ('Neue Plugin-Version ' .. res.newer .. ' verfügbar (installiert: ' .. res.installed .. ')') or ''
+		end
+
+		local function updatePlugin()
+			if Update.canInstallHere() then
+				LrTasks.startAsyncTask(function()
+					if Update.install(pluginTag) then
+						props.pluginUpdate = 'Neue Version installiert – bitte Lightroom neu starten.'
+						props.pluginInstalled = true
+					end
+				end)
+			else
+				LrHttp.openUrlInBrowser(Update.page(pluginTag))
 			end
-			local mine = pluginVersion()
-			local newer = PresetLogic.newerPlugin(mine, tag)
-			props.pluginUpdate = newer and ('Neue Plugin-Version ' .. newer .. ' verfügbar (installiert: ' .. mine .. ')') or ''
 		end
 
 		-- reload: Paket neu von GitHub holen (Schaltfläche „Erneut prüfen“)
@@ -220,6 +221,7 @@ LrTasks.startAsyncTask(function()
 		props.busy = true
 		props.pending = 0
 		props.pluginUpdate = ''
+		props.pluginInstalled = false
 		props.sourceText = Report.source(pkg)
 		waiting()
 
@@ -288,15 +290,18 @@ LrTasks.startAsyncTask(function()
 					fill_horizontal = 1,
 					f:static_text { title = LrView.bind 'pluginUpdate', font = '<system/bold>', fill_horizontal = 1 },
 					f:static_text {
-						title = 'Zip laden, entpacken, den alten Ordner WNEPresetSync.lrplugin damit ersetzen und Lightroom neu starten.',
+						title = Update.canInstallHere()
+							and 'Ein Klick lädt und installiert sie. Danach Lightroom neu starten.'
+							or 'Zip laden, entpacken, den alten Ordner WNEPresetSync.lrplugin damit ersetzen und Lightroom neu starten.',
 						font = '<system/small>',
 						text_color = GRAY,
 						fill_horizontal = 1,
 					},
 				},
 				f:push_button {
-					title = 'Herunterladen',
-					action = function() LrHttp.openUrlInBrowser(Source.PLUGIN_PAGE) end,
+					title = Update.canInstallHere() and 'Update installieren' or 'Herunterladen',
+					enabled = LrView.bind { keys = { 'busy', 'pluginInstalled' }, operation = function(_, v) return not v.busy and not v.pluginInstalled end },
+					action = updatePlugin,
 				},
 			},
 

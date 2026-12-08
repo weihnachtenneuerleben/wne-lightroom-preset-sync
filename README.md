@@ -16,9 +16,17 @@ Lightroom-Classic-Plugin für das Fototeam von [Weihnachten neu erleben](https:/
 - **Presets**: Stand jedes Presets auf diesem Rechner.
 - **Installieren / aktualisieren** bringt alles auf den Stand des Pakets. Entwicklungs-Presets erscheinen nach einem **Neustart** von Lightroom, Export-Presets sofort.
 - **Erneut prüfen** fragt GitHub nach einem neueren Paket und einer neueren Plugin-Version.
-- Gibt es eine neue Plugin-Version, steht oben ein Hinweis mit **Herunterladen**. Zip laden, entpacken, den alten Ordner `WNEPresetSync.lrplugin` damit ersetzen und Lightroom neu starten. Die Presets aktualisiert das Plugin selbst, das Plugin muss man so von Hand tauschen.
 
 Am besten vor jedem Event-Tag einmal öffnen, zusammen mit dem Uhrzeit-Abgleich der Kameras.
+
+## Plugin aktualisieren
+
+Gibt es eine neue Plugin-Version, steht oben im Fenster ein Hinweis. Außerdem zeigt **Datei > Zusatzmodul-Manager > WNE Preset Sync** im Bereich **Updates** den Stand, mit **Erneut prüfen**, **Was ist neu** und **Update installieren**.
+
+- **Mac:** **Update installieren** lädt die neue Version, prüft sie und ersetzt den Plugin-Ordner. Danach Lightroom neu starten. Presets und Name bleiben erhalten.
+- **Windows:** Zip über **Was ist neu** laden, entpacken, den alten Ordner `WNEPresetSync.lrplugin` damit ersetzen und Lightroom neu starten.
+
+Das Fenster merkt sich die Abfrage 6 Stunden, der Zusatzmodul-Manager fragt jedes Mal neu.
 
 ## Woher die Presets kommen
 

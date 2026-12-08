@@ -193,6 +193,18 @@ function PresetLogic.newerPlugin(installed, tag)
 	return (tag:gsub('^%s*[vV]', ''):gsub('%s+$', ''))
 end
 
+--- Download-Adresse der Plugin-Zip zu einem Release-Tag ("v0.7.0"), nach dem
+--- Namensmuster von tools/zip-plugin.sh. Nur für saubere Versionsnummern,
+--- damit nichts Fremdes in die Adresse oder die Shell gelangt.
+PresetLogic.PLUGIN_REPO = 'weihnachtenneuerleben/wne-lightroom-preset-sync'
+function PresetLogic.pluginZipUrl(tag)
+	if type(tag) ~= 'string' then return nil end
+	local v = tag:match('^[vV]?(%d+%.%d+%.%d+)$')
+	if not v then return nil end
+	return 'https://github.com/' .. PresetLogic.PLUGIN_REPO .. '/releases/download/' .. tag
+		.. '/WNEPresetSync-' .. v .. '.zip'
+end
+
 --- Pfad für eine URL kodieren: "develop/WNE b&w.xmp" -> "develop/WNE%20b%26w.xmp"
 function PresetLogic.urlPath(path)
 	return (path:gsub('[^%w%-%._~/]', function(c) return string.format('%%%02X', c:byte()) end))

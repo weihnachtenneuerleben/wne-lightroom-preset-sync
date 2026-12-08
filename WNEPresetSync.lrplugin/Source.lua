@@ -23,8 +23,7 @@ Source.API = 'https://api.github.com/repos/' .. Source.REPO .. '/releases/latest
 Source.RAW = 'https://raw.githubusercontent.com/' .. Source.REPO .. '/'
 
 -- das Plugin selbst, für den Hinweis auf neue Versionen
-Source.PLUGIN_REPO = 'weihnachtenneuerleben/wne-lightroom-preset-sync'
-Source.PLUGIN_PAGE = 'https://github.com/' .. Source.PLUGIN_REPO .. '/releases/latest'
+Source.PLUGIN_REPO = PresetLogic.PLUGIN_REPO
 Source.PLUGIN_API = 'https://api.github.com/repos/' .. Source.PLUGIN_REPO .. '/releases/latest'
 
 local HEADERS = {
@@ -113,10 +112,14 @@ function Source.load()
 	return fallback, why
 end
 
---- Tag des neuesten Plugin-Releases ("v0.6.0") oder nil, ohne Fehlermeldung
+--- Tag des neuesten Plugin-Releases ("v0.7.0") oder nil und Grund
 function Source.pluginTag()
-	local body = get(Source.PLUGIN_API)
-	return body and PresetLogic.releaseTag(body) or nil
+	local body, err, status = get(Source.PLUGIN_API)
+	if status == 404 then return nil, 'Noch keine Plugin-Version veröffentlicht' end
+	if not body then return nil, err end
+	local tag = PresetLogic.releaseTag(body)
+	if not tag then return nil, 'Antwort von GitHub unlesbar' end
+	return tag
 end
 
 return Source
