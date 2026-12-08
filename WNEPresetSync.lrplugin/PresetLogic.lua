@@ -38,26 +38,47 @@ end
 
 --- Was mit einem Preset passiert.
 --- existing: Inhalt der Datei am Zielort oder nil
---- elsewhere: Pfad eines Presets mit gleicher Kennung an anderem Ort oder nil
+--- elsewhere: Liste der Pfade von Presets mit gleicher Kennung an anderem Ort
+--- (z. B. vom Vorjahr in "User Presets"). Sie werden gesichert und entfernt,
+--- damit das Preset danach genau einmal im Ordner WNE liegt.
 function PresetLogic.decide(content, existing, elsewhere)
+	if elsewhere and #elsewhere > 0 then return 'move' end
 	if existing then
 		if existing == content then return 'current' end
 		return 'update'
 	end
-	if elsewhere then return 'elsewhere' end
 	return 'install'
 end
 
-PresetLogic.LABEL = {
-	current = 'aktuell',
-	update = 'wird aktualisiert (alte Fassung wird gesichert)',
-	updated = 'aktualisiert, alte Fassung gesichert',
-	install = 'wird installiert',
-	installed = 'installiert',
-	elsewhere = 'schon vorhanden an anderer Stelle, übersprungen',
-	missing = 'fehlt im Paket',
-	error = 'Fehler',
-}
+--- Zustände, bei denen "Installieren" etwas zu tun hat
+PresetLogic.PENDING = { install = true, update = true, move = true }
+
+local function norm(path)
+	return (path or ''):gsub('\\', '/'):gsub('/+$', '')
+end
+
+--- gleiche Datei? Trenner egal, Groß/klein egal (Mac und Windows)
+function PresetLogic.samePath(a, b)
+	return norm(a):lower() == norm(b):lower()
+end
+
+--- Ordnerteile eines Pfads relativ zu base, für den Ort im Backup:
+--- base/Adobe/CameraRaw/Settings/x.xmp -> { 'Adobe', 'CameraRaw', 'Settings', 'x.xmp' }
+--- Liegt der Pfad nicht unter base, nur der Dateiname.
+function PresetLogic.backupParts(base, path)
+	local b, p = norm(base), norm(path)
+	local rel
+	if #p > #b and p:sub(1, #b):lower() == b:lower() and p:sub(#b + 1, #b + 1) == '/' then
+		rel = p:sub(#b + 2)
+	else
+		rel = p:match('([^/]+)$') or p
+	end
+	local parts = {}
+	for part in rel:gmatch('[^/]+') do
+		if part ~= '..' and part ~= '.' then parts[#parts + 1] = part end
+	end
+	return parts
+end
 
 --- Friedl-Plugins anhand der Ordnernamen im Modules-Ordner erkennen
 function PresetLogic.findFriedl(names)

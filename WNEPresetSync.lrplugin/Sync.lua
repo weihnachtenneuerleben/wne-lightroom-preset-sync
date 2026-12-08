@@ -16,7 +16,7 @@ local Sync = {}
 local join, readAll, writeAll = Files.join, Files.readAll, Files.writeAll
 Sync.appData = Files.appData
 
---- Kennung -> Pfad für alle vorhandenen Presets einer Art
+--- Kennung -> Liste der Pfade für alle vorhandenen Presets einer Art
 local function indexExisting(kind, base)
 	local index = {}
 	local ext = PresetLogic.EXTENSION[kind]
@@ -26,12 +26,40 @@ local function indexExisting(kind, base)
 			for file in LrFileUtils.recursiveFiles(root) do
 				if LrPathUtils.extension(file):lower() == ext then
 					local id = PresetLogic.presetId(kind, readAll(file))
-					if id and not index[id] then index[id] = file end
+					if id then
+						index[id] = index[id] or {}
+						table.insert(index[id], file)
+					end
 				end
 			end
 		end
 	end
 	return index
+end
+
+--- Ziel im Backup: gleicher Pfad wie unter appData, damit sich gleich
+--- benannte Dateien aus verschiedenen Ordnern nicht überschreiben
+local function backupPath(base, backupDir, path)
+	local target = join(backupDir, PresetLogic.backupParts(base, path))
+	LrFileUtils.createAllDirectories(LrPathUtils.parent(target))
+	return target
+end
+
+local function copyToBackup(base, backupDir, path, content)
+	local target = backupPath(base, backupDir, path)
+	local ok, err = writeAll(target, content)
+	if not ok then return false, 'Sicherung fehlgeschlagen: ' .. tostring(err) end
+	return true
+end
+
+local function moveToBackup(base, backupDir, path)
+	local target = backupPath(base, backupDir, path)
+	if LrFileUtils.exists(target) then return false, 'Sicherung existiert schon: ' .. target end
+	pcall(LrFileUtils.move, path, target)
+	if LrFileUtils.exists(path) or not LrFileUtils.exists(target) then
+		return false, 'Konnte nicht ins Backup verschieben: ' .. path
+	end
+	return true
 end
 
 local function friedlStatus(base)
@@ -67,20 +95,31 @@ function Sync.run(apply, name, pkg)
 			r.path = dst
 			indexes[item.kind] = indexes[item.kind] or indexExisting(item.kind, base)
 			local id = PresetLogic.presetId(item.kind, content)
-			local other = id and indexes[item.kind][id]
-			if other == dst then other = nil end
-			r.elsewhere = other
-			r.state = PresetLogic.decide(content, readAll(dst), other)
+			local others = {}
+			for _, p in ipairs(id and indexes[item.kind][id] or {}) do
+				if not PresetLogic.samePath(p, dst) then others[#others + 1] = p end
+			end
+			r.others = others
+			if #others > 0 then r.elsewhere = table.concat(others, ', ') end
+			local existing = readAll(dst)
+			r.state = PresetLogic.decide(content, existing, others)
 
-			if apply and (r.state == 'install' or r.state == 'update') then
+			if apply and PresetLogic.PENDING[r.state] then
+				local was = r.state
+				local ok, err = true, nil
 				LrFileUtils.createAllDirectories(targetDir)
-				if r.state == 'update' then
-					LrFileUtils.createAllDirectories(backupDir)
-					writeAll(LrPathUtils.child(backupDir, LrPathUtils.leafName(dst)), readAll(dst))
+				-- Kopien an anderer Stelle zuerst ins Backup verschieben; klappt das
+				-- nicht, wird nichts geschrieben, damit kein Doppel entsteht
+				for _, p in ipairs(others) do
+					ok, err = moveToBackup(base, backupDir, p)
+					if not ok then break end
 				end
-				local ok, err = writeAll(dst, content)
+				if ok and existing and existing ~= content then
+					ok, err = copyToBackup(base, backupDir, dst, existing)
+				end
+				if ok then ok, err = writeAll(dst, content) end
 				if ok then
-					r.state = (r.state == 'update') and 'updated' or 'installed'
+					r.state = ({ install = 'installed', update = 'updated', move = 'moved' })[was]
 					changed = true
 					if item.kind == 'develop' then changedDevelop = true end
 				else

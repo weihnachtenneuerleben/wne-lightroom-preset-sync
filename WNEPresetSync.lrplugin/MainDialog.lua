@@ -186,7 +186,7 @@ LrTasks.startAsyncTask(function()
 				return
 			end
 			local answer = LrDialogs.confirm('WNE-Presets installieren?',
-				string.format('%d Preset(s) werden in die Unterordner „WNE“ gelegt. Vorhandene WNE-Presets mit anderem Inhalt werden vorher gesichert. Eigene Presets bleiben unberührt.', props.pending),
+				string.format('%d Preset(s) werden in die Unterordner „WNE“ gelegt. Vorhandene WNE-Presets mit anderem Inhalt und WNE-Presets an anderer Stelle (z. B. vom Vorjahr) werden vorher gesichert, damit nichts doppelt erscheint. Eigene Presets bleiben unberührt.', props.pending),
 				'Installieren', 'Abbrechen')
 			if answer ~= 'ok' then return end
 			props.busy = true

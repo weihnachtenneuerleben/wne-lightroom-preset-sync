@@ -35,8 +35,9 @@ Unten im Fenster steht, welches Paket gerade gilt.
 | Export (.lrtemplate) | `~/Library/Application Support/Adobe/Lightroom/Export Presets/WNE` | `%APPDATA%\Adobe\Lightroom\Export Presets\WNE` |
 
 - Es schreibt nur in die Unterordner `WNE`. Eigene Presets bleiben unberührt.
-- Ein Preset, das mit gleicher Kennung schon an anderer Stelle liegt, wird übersprungen, damit es nicht doppelt erscheint (Aufräumen folgt).
-- Eine WNE-Datei mit anderem Inhalt wird vor dem Überschreiben nach `Adobe/Lightroom/WNE Preset Sync/Backup/<Zeitpunkt>` gesichert.
+- Liegt ein WNE-Preset mit gleicher Kennung an anderer Stelle (z. B. vom Vorjahr unter „Benutzervorgaben“), wird diese Datei ins Backup verschoben und das Preset nach `WNE` gelegt. So erscheint es nur einmal.
+- Eine WNE-Datei mit anderem Inhalt wird vor dem Überschreiben gesichert.
+- Das Backup liegt unter `Adobe/Lightroom/WNE Preset Sync/Backup/<Zeitpunkt>`, mit dem ursprünglichen Ordnerpfad.
 - Metadata Wrangler und Bulk Develop von Jeffrey Friedl werden nur gesucht, nicht installiert.
 - Nicht erkannt wird „Vorgaben mit Katalog speichern“: Dann liegen Presets beim Katalog.
 

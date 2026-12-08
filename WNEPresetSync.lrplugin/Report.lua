@@ -11,7 +11,7 @@ local Report = {}
 function Report.pending(out)
 	local n = 0
 	for _, r in ipairs(out.results) do
-		if r.state == 'install' or r.state == 'update' then n = n + 1 end
+		if PresetLogic.PENDING[r.state] then n = n + 1 end
 	end
 	return n
 end
@@ -23,7 +23,8 @@ local STATE = {
 	updated = { 'ok', 'aktualisiert, alte Fassung gesichert' },
 	install = { 'warn', 'fehlt, wird installiert' },
 	update = { 'warn', 'veraltet, wird aktualisiert' },
-	elsewhere = { 'warn', 'liegt an anderer Stelle, übersprungen' },
+	move = { 'warn', 'liegt an anderer Stelle, wird nach WNE verschoben (alte Datei gesichert)' },
+	moved = { 'ok', 'nach WNE verschoben, alte Datei gesichert' },
 	missing = { 'error', 'fehlt im Paket' },
 	error = { 'error', 'Fehler' },
 }
