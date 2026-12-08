@@ -104,6 +104,10 @@ LrTasks.startAsyncTask(function()
 			functionContext = context,
 		}
 		local pkg, why = Source.load()
+		-- neue Plugin-Version? Schon jetzt, weil Lightroom ausgeblendete Zeilen
+		-- trotzdem anzeigt bzw. ihren Platz behält: die Hinweiszeile kommt nur
+		-- ins Fenster, wenn es ein Update gibt (meist aus dem 6-Stunden-Speicher)
+		local plugin = Update.check(false)
 		progress:done()
 		if not pkg then
 			LrDialogs.message('WNE Preset Sync', 'Kein Preset-Paket gefunden: ' .. tostring(why), 'critical')
@@ -157,25 +161,16 @@ LrTasks.startAsyncTask(function()
 			props.pending = applied and 0 or Report.pending(out)
 		end
 
-		-- Neue Plugin-Version? Ergebnis wird gemerkt, force fragt sofort neu.
-		-- Ohne Verbindung bleibt es still beim letzten bekannten Stand.
-		local pluginTag
-		local function checkPlugin(force)
-			local res = Update.check(force)
-			pluginTag = res.tag
-			props.pluginUpdate = res.newer and ('Neue Plugin-Version ' .. res.newer .. ' verfügbar (installiert: ' .. res.installed .. ')') or ''
-		end
-
 		local function updatePlugin()
 			if Update.canInstallHere() then
 				LrTasks.startAsyncTask(function()
-					if Update.install(pluginTag) then
-						props.pluginUpdate = 'Neue Version installiert – bitte Lightroom neu starten.'
+					if Update.install(plugin.tag) then
+						props.pluginUpdate = 'Version ' .. plugin.newer .. ' installiert – bitte Lightroom neu starten.'
 						props.pluginInstalled = true
 					end
 				end)
 			else
-				LrHttp.openUrlInBrowser(Update.page(pluginTag))
+				LrHttp.openUrlInBrowser(Update.page(plugin.tag))
 			end
 		end
 
@@ -183,7 +178,14 @@ LrTasks.startAsyncTask(function()
 		local function check(reload)
 			props.busy = true
 			if reload then
-				checkPlugin(true)
+				-- das Fenster hat seine Zeilen schon; ein neu gefundenes Update meldet ein Dialog
+				local fresh = Update.check(true)
+				if fresh.newer and not plugin.newer then
+					props.busy = false
+					LrDialogs.message('Neue Plugin-Version ' .. fresh.newer .. ' verfügbar',
+						'Fenster schließen und neu öffnen, dann „Update installieren“. Oder im Zusatzmodul-Manager unter „Updates“.', 'info')
+					props.busy = true
+				end
 				local fresh = Source.load()
 				if fresh and PresetLogic.sameItems(fresh.items, items) then
 					pkg = fresh
@@ -220,7 +222,7 @@ LrTasks.startAsyncTask(function()
 
 		props.busy = true
 		props.pending = 0
-		props.pluginUpdate = ''
+		props.pluginUpdate = plugin.newer and ('Neue Plugin-Version ' .. plugin.newer .. ' verfügbar (installiert: ' .. plugin.installed .. ')') or ''
 		props.pluginInstalled = false
 		props.sourceText = Report.source(pkg)
 		waiting()
@@ -256,7 +258,7 @@ LrTasks.startAsyncTask(function()
 			presetBox[#presetBox + 1] = statusRow(f, 'p' .. i, item.name)
 		end
 
-		local contents = f:column {
+		local layout = {
 			bind_to_object = props,
 			spacing = f:control_spacing(),
 			fill_horizontal = 1,
@@ -276,32 +278,6 @@ LrTasks.startAsyncTask(function()
 						f:static_text { title = LrView.bind 'headText', font = '<system/bold>', fill_horizontal = 1 },
 					},
 					f:static_text { title = LrView.bind 'headSub', font = '<system/small>', text_color = GRAY, fill_horizontal = 1 },
-				},
-			},
-
-			-- Hinweis auf neue Plugin-Version, nur sichtbar wenn es eine gibt
-			f:row {
-				visible = LrView.bind { key = 'pluginUpdate', transform = function(v) return v ~= nil and v ~= '' end },
-				spacing = f:label_spacing(),
-				fill_horizontal = 1,
-				f:picture { value = icon('warn') },
-				f:column {
-					spacing = 2,
-					fill_horizontal = 1,
-					f:static_text { title = LrView.bind 'pluginUpdate', font = '<system/bold>', fill_horizontal = 1 },
-					f:static_text {
-						title = Update.canInstallHere()
-							and 'Ein Klick lädt und installiert sie. Danach Lightroom neu starten.'
-							or 'Zip laden, entpacken, den alten Ordner WNEPresetSync.lrplugin damit ersetzen und Lightroom neu starten.',
-						font = '<system/small>',
-						text_color = GRAY,
-						fill_horizontal = 1,
-					},
-				},
-				f:push_button {
-					title = Update.canInstallHere() and 'Update installieren' or 'Herunterladen',
-					enabled = LrView.bind { keys = { 'busy', 'pluginInstalled' }, operation = function(_, v) return not v.busy and not v.pluginInstalled end },
-					action = updatePlugin,
 				},
 			},
 
@@ -395,8 +371,37 @@ LrTasks.startAsyncTask(function()
 			},
 		}
 
+		-- Hinweis auf neue Plugin-Version, nur wenn es eine gibt (unter dem Kopf)
+		if plugin.newer then
+			table.insert(layout, 2,
+				f:row {
+					spacing = f:label_spacing(),
+					fill_horizontal = 1,
+					f:picture { value = icon('warn') },
+					f:column {
+						spacing = 2,
+						fill_horizontal = 1,
+						f:static_text { title = LrView.bind 'pluginUpdate', font = '<system/bold>', fill_horizontal = 1 },
+						f:static_text {
+							title = Update.canInstallHere()
+								and 'Ein Klick lädt und installiert sie. Danach Lightroom neu starten.'
+								or 'Zip laden, entpacken, den alten Ordner WNEPresetSync.lrplugin damit ersetzen und Lightroom neu starten.',
+							font = '<system/small>',
+							text_color = GRAY,
+							fill_horizontal = 1,
+						},
+					},
+					f:push_button {
+						title = Update.canInstallHere() and 'Update installieren' or 'Herunterladen',
+						enabled = LrView.bind { keys = { 'busy', 'pluginInstalled' }, operation = function(_, v) return not v.busy and not v.pluginInstalled end },
+						action = updatePlugin,
+					},
+				}
+			)
+		end
+		local contents = f:column(layout)
+
 		LrTasks.startAsyncTask(function() check(false) end)
-		LrTasks.startAsyncTask(function() checkPlugin(false) end)
 		LrDialogs.presentModalDialog {
 			title = 'WNE Preset Sync',
 			contents = contents,
