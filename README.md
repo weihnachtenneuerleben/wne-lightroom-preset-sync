@@ -56,10 +56,16 @@ Unten im Fenster steht, welches Paket gerade gilt.
 
 **Plugin veröffentlichen:**
 
-1. Version in `WNEPresetSync.lrplugin/Info.lua` erhöhen.
+1. Version in `WNEPresetSync.lrplugin/Info.lua` erhöhen (und in `test/logic_test.lua`).
 2. `presets/` mit dem neuesten Preset-Release abgleichen (Rückfall ohne Internet) und `presets/VERSION` anpassen.
-3. `sh tools/zip-plugin.sh` erzeugt `dist/WNEPresetSync-<Version>.zip`.
-4. Release mit Tag `v<Version>` anlegen und die Zip anhängen.
+3. Committen, pushen und einen Tag `v<Version>` setzen. Die Nachricht wird zum Release-Text:
+
+   ```
+   git tag -a v0.8.0 -m "Was sich geändert hat"
+   git push origin v0.8.0
+   ```
+
+GitHub führt dann die Tests aus (Lua 5.1 wie in Lightroom), prüft mit `tools/check-release.sh`, dass Tag und `Info.lua` zusammenpassen und `presets/` dem neuesten Preset-Release entspricht, baut die Zip mit `tools/zip-plugin.sh` und legt das Release an. Schlägt etwas fehl, entsteht kein Release; den Fehler zeigt der Reiter **Actions**. Beide Skripte laufen auch lokal.
 
 ## Tests
 
