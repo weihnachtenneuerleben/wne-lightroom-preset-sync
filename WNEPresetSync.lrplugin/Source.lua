@@ -22,6 +22,11 @@ Source.PAGE = 'https://github.com/' .. Source.REPO
 Source.API = 'https://api.github.com/repos/' .. Source.REPO .. '/releases/latest'
 Source.RAW = 'https://raw.githubusercontent.com/' .. Source.REPO .. '/'
 
+-- das Plugin selbst, für den Hinweis auf neue Versionen
+Source.PLUGIN_REPO = 'weihnachtenneuerleben/wne-lightroom-preset-sync'
+Source.PLUGIN_PAGE = 'https://github.com/' .. Source.PLUGIN_REPO .. '/releases/latest'
+Source.PLUGIN_API = 'https://api.github.com/repos/' .. Source.PLUGIN_REPO .. '/releases/latest'
+
 local HEADERS = {
 	{ field = 'User-Agent', value = 'WNE-Preset-Sync-Lightroom-Plugin' },
 	{ field = 'Accept', value = 'application/vnd.github+json' },
@@ -106,6 +111,12 @@ function Source.load()
 	local fallback = fromCache() or bundled()
 	if fallback then fallback.note = why end
 	return fallback, why
+end
+
+--- Tag des neuesten Plugin-Releases ("v0.6.0") oder nil, ohne Fehlermeldung
+function Source.pluginTag()
+	local body = get(Source.PLUGIN_API)
+	return body and PresetLogic.releaseTag(body) or nil
 end
 
 return Source

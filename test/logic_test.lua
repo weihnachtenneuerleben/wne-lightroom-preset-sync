@@ -31,7 +31,7 @@ eq(L.fileName('Jürgen', 'Müller-Weiß'), 'JuergenMueller-Weiss', 'Umlaute')
 local social = read('WNEPresetSync.lrplugin/presets/export/WNE Social Media.lrtemplate')
 eq(L.nameFromPreset(social), 'VornameNachname', 'Platzhalter im Preset')
 eq(L.nameFromPreset(L.personalize(social, 'AnnaBeispiel')), 'AnnaBeispiel', 'Personalisieren')
-eq(L.versionOfInfo(read('WNEPresetSync.lrplugin/Info.lua')), '0.5.0', 'Version aus Info.lua')
+eq(L.versionOfInfo(read('WNEPresetSync.lrplugin/Info.lua')), '0.6.0', 'Version aus Info.lua')
 local R = require 'Report'
 local function out(states)
 	local res = {}
@@ -76,4 +76,15 @@ eq(select(3, R2.headline(o, true, false)):find('neu starten') ~= nil, true, 'Neu
 o.changedDevelop = false
 eq(select(3, R2.headline(o, true, false)):find('kein Neustart') ~= nil, true, 'kein Neustart bei Export')
 eq(R2.source({ version = '2026.12.1', source = 'bundled', note = 'offline' }), 'Paket 2026.12.1 im Plugin mitgeliefert (offline)', 'Quelle')
+-- Plugin-Update
+eq(L.compareVersions('0.5.0', 'v0.6.0'), -1, 'Version kleiner')
+eq(L.compareVersions('0.10.0', '0.9.9'), 1, 'Version zweistellig')
+eq(L.compareVersions('v0.5.0', '0.5'), 0, 'Version gleich, fehlende Stelle')
+eq(L.compareVersions('0.5.0', '2026.12.1-beta'), nil, 'keine Versionsnummer')
+eq(L.compareVersions('?', '0.5.0'), nil, 'unbekannte eigene Version')
+eq(L.newerPlugin('0.5.0', 'v0.6.0'), '0.6.0', 'neuere Version')
+eq(L.newerPlugin('0.5.0', 'v0.5.0'), nil, 'gleiche Version')
+eq(L.newerPlugin('0.6.0', 'v0.5.0'), nil, 'aeltere Version')
+eq(L.newerPlugin('0.5.0', nil), nil, 'kein Tag')
+eq(L.releaseTag('{"tag_name":"v0.6.0"}'), 'v0.6.0', 'Plugin-Tag')
 print('OK, ' .. n .. ' Tests')

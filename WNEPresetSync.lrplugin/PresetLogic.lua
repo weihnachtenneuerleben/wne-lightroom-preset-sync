@@ -166,6 +166,33 @@ function PresetLogic.releaseTag(json)
 	return nil
 end
 
+--- Versionsnummern vergleichen: "v0.5.0" < "0.10.0". Gibt -1, 0, 1 zurück,
+--- nil wenn eine der beiden keine Versionsnummer ist. Fehlende Stellen zählen als 0.
+local function versionParts(v)
+	if type(v) ~= 'string' then return nil end
+	local core = v:match('^%s*[vV]?(%d+[%.%d]*)%s*$')
+	if not core or core:find('%.%.') or core:sub(-1) == '.' then return nil end
+	local parts = {}
+	for d in core:gmatch('%d+') do parts[#parts + 1] = tonumber(d) end
+	return parts
+end
+
+function PresetLogic.compareVersions(a, b)
+	local x, y = versionParts(a), versionParts(b)
+	if not x or not y then return nil end
+	for i = 1, math.max(#x, #y) do
+		local p, q = x[i] or 0, y[i] or 0
+		if p ~= q then return p < q and -1 or 1 end
+	end
+	return 0
+end
+
+--- Neuere Plugin-Version aus dem Release-Tag ("v0.6.0" -> "0.6.0") oder nil
+function PresetLogic.newerPlugin(installed, tag)
+	if PresetLogic.compareVersions(installed, tag) ~= -1 then return nil end
+	return (tag:gsub('^%s*[vV]', ''):gsub('%s+$', ''))
+end
+
 --- Pfad für eine URL kodieren: "develop/WNE b&w.xmp" -> "develop/WNE%20b%26w.xmp"
 function PresetLogic.urlPath(path)
 	return (path:gsub('[^%w%-%._~/]', function(c) return string.format('%%%02X', c:byte()) end))

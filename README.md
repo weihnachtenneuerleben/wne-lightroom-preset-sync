@@ -15,7 +15,8 @@ Lightroom-Classic-Plugin für das Fototeam von [Weihnachten neu erleben](https:/
 - **Dein Name**: Vor- und Nachname (Pflichtfelder). Er landet in jedem exportierten Dateinamen, z. B. `20271210-193015-ErikaMustermann-IMG_0001.jpg`.
 - **Presets**: Stand jedes Presets auf diesem Rechner.
 - **Installieren / aktualisieren** bringt alles auf den Stand des Pakets. Entwicklungs-Presets erscheinen nach einem **Neustart** von Lightroom, Export-Presets sofort.
-- **Erneut prüfen** fragt GitHub nach einem neueren Paket.
+- **Erneut prüfen** fragt GitHub nach einem neueren Paket und einer neueren Plugin-Version.
+- Gibt es eine neue Plugin-Version, steht oben ein Hinweis mit **Herunterladen**. Zip laden, entpacken, den alten Ordner `WNEPresetSync.lrplugin` damit ersetzen und Lightroom neu starten. Die Presets aktualisiert das Plugin selbst, das Plugin muss man so von Hand tauschen.
 
 Am besten vor jedem Event-Tag einmal öffnen, zusammen mit dem Uhrzeit-Abgleich der Kameras.
 

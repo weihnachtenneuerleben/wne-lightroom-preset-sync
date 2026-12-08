@@ -6,6 +6,7 @@ Ein Fenster: zeigt den Stand und bietet alle Aktionen an.
 
 local LrBinding = import 'LrBinding'
 local LrColor = import 'LrColor'
+local LrDate = import 'LrDate'
 local LrDialogs = import 'LrDialogs'
 local LrFileUtils = import 'LrFileUtils'
 local LrFunctionContext = import 'LrFunctionContext'
@@ -22,6 +23,9 @@ local Sync = require 'Sync'
 
 local HOME = 'https://weihnachten-neu-erleben.de/'
 local GRAY = LrColor(0.55, 0.55, 0.55)
+-- so lange gilt eine Abfrage der Plugin-Version (GitHub erlaubt ohne Anmeldung
+-- 60 Abfragen je Stunde und Internetanschluss, beim Event teilen sich alle das WLAN)
+local PLUGIN_CHECK_SECONDS = 6 * 3600
 local KIND = { develop = 'Entwicklungs-Presets', export = 'Export-Presets', filter = 'Filter-Presets' }
 
 local function icon(name)
@@ -156,10 +160,29 @@ LrTasks.startAsyncTask(function()
 			props.pending = applied and 0 or Report.pending(out)
 		end
 
+		-- Neue Plugin-Version? Ergebnis wird gemerkt, force fragt sofort neu.
+		-- Ohne Verbindung bleibt es still beim letzten bekannten Stand.
+		local function checkPlugin(force)
+			local now = LrDate.currentTime()
+			local tag = prefs.pluginTag
+			if force or not tag or not prefs.pluginCheckedAt or now - prefs.pluginCheckedAt > PLUGIN_CHECK_SECONDS then
+				local fresh = Source.pluginTag()
+				if fresh then
+					tag = fresh
+					prefs.pluginTag = fresh
+					prefs.pluginCheckedAt = now
+				end
+			end
+			local mine = pluginVersion()
+			local newer = PresetLogic.newerPlugin(mine, tag)
+			props.pluginUpdate = newer and ('Neue Plugin-Version ' .. newer .. ' verfügbar (installiert: ' .. mine .. ')') or ''
+		end
+
 		-- reload: Paket neu von GitHub holen (Schaltfläche „Erneut prüfen“)
 		local function check(reload)
 			props.busy = true
 			if reload then
+				checkPlugin(true)
 				local fresh = Source.load()
 				if fresh and PresetLogic.sameItems(fresh.items, items) then
 					pkg = fresh
@@ -196,6 +219,7 @@ LrTasks.startAsyncTask(function()
 
 		props.busy = true
 		props.pending = 0
+		props.pluginUpdate = ''
 		props.sourceText = Report.source(pkg)
 		waiting()
 
@@ -250,6 +274,29 @@ LrTasks.startAsyncTask(function()
 						f:static_text { title = LrView.bind 'headText', font = '<system/bold>', fill_horizontal = 1 },
 					},
 					f:static_text { title = LrView.bind 'headSub', font = '<system/small>', text_color = GRAY, fill_horizontal = 1 },
+				},
+			},
+
+			-- Hinweis auf neue Plugin-Version, nur sichtbar wenn es eine gibt
+			f:row {
+				visible = LrView.bind { key = 'pluginUpdate', transform = function(v) return v ~= nil and v ~= '' end },
+				spacing = f:label_spacing(),
+				fill_horizontal = 1,
+				f:picture { value = icon('warn') },
+				f:column {
+					spacing = 2,
+					fill_horizontal = 1,
+					f:static_text { title = LrView.bind 'pluginUpdate', font = '<system/bold>', fill_horizontal = 1 },
+					f:static_text {
+						title = 'Zip laden, entpacken, den alten Ordner WNEPresetSync.lrplugin damit ersetzen und Lightroom neu starten.',
+						font = '<system/small>',
+						text_color = GRAY,
+						fill_horizontal = 1,
+					},
+				},
+				f:push_button {
+					title = 'Herunterladen',
+					action = function() LrHttp.openUrlInBrowser(Source.PLUGIN_PAGE) end,
 				},
 			},
 
@@ -344,6 +391,7 @@ LrTasks.startAsyncTask(function()
 		}
 
 		LrTasks.startAsyncTask(function() check(false) end)
+		LrTasks.startAsyncTask(function() checkPlugin(false) end)
 		LrDialogs.presentModalDialog {
 			title = 'WNE Preset Sync',
 			contents = contents,
