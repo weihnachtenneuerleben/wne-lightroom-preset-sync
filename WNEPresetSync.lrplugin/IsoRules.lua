@@ -6,14 +6,15 @@ Reine Funktionen ohne Lightroom-Abhängigkeit (testbar mit lua).
 Regeln kommen als Datei iso-regeln.txt mit dem Preset-Paket. Eine Zeile je
 Kamera, Felder mit | getrennt:
 
-  Kamera | ISO von-bis | Luminanz von-bis | je +1 EV | je +10 Tiefen | höchstens | Farbe
-  Standard | 1600-3200 | 0-40 | +10 | +10% | 50 | 25
+  Kamera | ISO von-bis | Luminanz von-bis | je +1 EV | je +10 Tiefen | höchstens | Farbe | nur bei 0
+  Standard | 1600-16000 | 0-30 | +10 | +10% | 50 | - | ja
   Stichwort | auto-iso-update
 
 Kamera: "Standard", ein Hersteller (z. B. "Olympus") oder ein Modell
 (z. B. "Nikon Z 6_2"); Groß/klein egal. Es gilt die genaueste Zeile:
 Modell vor Hersteller vor Standard. Farbe "-" lässt die Farb-Rauschreduzierung
-unverändert.
+unverändert. "nur bei 0" = ja: Luminanz nur setzen, solange sie noch auf 0
+steht (von Hand gesetzte Werte bleiben, ein zweiter Lauf ändert nichts).
 ------------------------------------------------------------------------------]]
 
 local IsoRules = {}
@@ -54,7 +55,7 @@ function IsoRules.parse(text)
 			if #f == 2 and IsoRules.norm(f[1]) == 'stichwort' then
 				if not f[2]:match('^[%w%-_ ]+$') then return nil, where .. 'Stichwort nur aus Buchstaben, Ziffern, - und _' end
 				out.keyword = f[2]
-			elseif #f == 7 then
+			elseif #f == 8 then
 				local r = { name = f[1], key = IsoRules.norm(f[1]) }
 				if r.key == '' then return nil, where .. 'Kamera fehlt' end
 				if seen[r.key] then return nil, where .. f[1] .. ' steht doppelt' end
@@ -75,9 +76,12 @@ function IsoRules.parse(text)
 					r.color = plain(f[7], 100)
 					if not r.color then return nil, where .. 'Farbe ungültig (0 bis 100 oder -)' end
 				end
+				local only = IsoRules.norm(f[8])
+				if only ~= 'ja' and only ~= 'nein' then return nil, where .. 'nur bei 0 muss ja oder nein sein' end
+				r.onlyDefault = only == 'ja'
 				out.rules[#out.rules + 1] = r
 			else
-				return nil, where .. 'braucht 7 Felder (oder "Stichwort | …")'
+				return nil, where .. 'braucht 8 Felder (oder "Stichwort | …")'
 			end
 		end
 	end
@@ -142,19 +146,19 @@ end
 --- Was mit einem Foto passiert. p: { fileFormat, path, iso, make, model,
 --- lum, color, exposure, shadows } (aktuelle Werte aus Lightroom).
 --- Gibt eine Tabelle { state = 'change'|'same'|'skip', reason, rule, how,
---- lum, color } zurück.
+--- lum, color } zurück; lum/color nil = nicht ändern.
 function IsoRules.plan(rules, p)
 	if not IsoRules.isRaw(p.fileFormat, p.path) then return { state = 'skip', reason = 'kein Raw' } end
 	local iso = tonumber(p.iso)
 	if not iso or iso <= 0 then return { state = 'skip', reason = 'keine ISO' } end
 	local rule, how = IsoRules.match(rules, p.make, p.model)
 	if not rule then return { state = 'skip', reason = 'keine Regel' } end
+	local current = tonumber(p.lum) or 0
 	local lum = IsoRules.luminance(rule, iso, p.exposure, p.shadows)
+	if lum == current or (rule.onlyDefault and current ~= 0) then lum = nil end
 	local color = rule.color
-	local r = { rule = rule, how = how, lum = lum, color = color }
-	local same = (tonumber(p.lum) == lum) and (color == nil or tonumber(p.color) == color)
-	r.state = same and 'same' or 'change'
-	return r
+	if color ~= nil and tonumber(p.color) == color then color = nil end
+	return { rule = rule, how = how, lum = lum, color = color, state = (lum or color) and 'change' or 'same' }
 end
 
 return IsoRules

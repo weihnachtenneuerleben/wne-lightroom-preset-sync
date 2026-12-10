@@ -60,7 +60,7 @@ Dafür liegt [ExifTool](https://exiftool.org/) von Phil Harvey im Plugin (Ordner
 
 Bibliothek > Zusatzmoduloptionen > **WNE Rauschreduzierung nach ISO...** setzt für die ausgewählten Raw-Fotos die Luminanz- und Farb-Rauschreduzierung nach den Team-Regeln, ersetzt also Bulk Develop von Jeffrey Friedl.
 
-- Die Regeln stehen in `iso-regeln.txt` im Preset-Repo und kommen mit dem Preset-Release: je Kamera ein ISO-Bereich, in dem die Luminanz logarithmisch steigt, Zuschläge für angehobene Belichtung und Tiefen, eine Obergrenze und die Farb-Rauschreduzierung. Es gilt die genaueste Zeile: Modell vor Hersteller vor Standard.
+- Die Regeln stehen in `iso-regeln.txt` im Preset-Repo und kommen mit dem Preset-Release: je Kamera ein ISO-Bereich, in dem die Luminanz logarithmisch steigt, Zuschläge für angehobene Belichtung und Tiefen, eine Obergrenze, die Farb-Rauschreduzierung (oder unverändert) und ob nur Fotos mit Luminanz 0 geändert werden, sodass von Hand gesetzte Werte bleiben. Es gilt die genaueste Zeile: Modell vor Hersteller vor Standard.
 - Vorher zeigt ein Fenster, wie viele Fotos sich ändern, je Kamera mit der verwendeten Regel. Erst „… Fotos ändern“ wendet es an, rückgängig in einem Schritt.
 - Übersprungen werden JPEGs, Videos, HDR- und Pano-DNGs und Fotos ohne ISO. Geänderte Fotos bekommen das Stichwort aus der Datei (z. B. `auto-iso-update`).
 

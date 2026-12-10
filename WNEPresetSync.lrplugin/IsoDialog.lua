@@ -63,7 +63,7 @@ local function summary(list, cameras, skipped, cfg, origin)
 	end
 	local lines = {
 		plural(#list, 'Foto', 'Fotos') .. ' ausgewählt: ' .. change .. ' werden geändert, '
-			.. same .. (same == 1 and ' passt' or ' passen') .. ' schon, ' .. skip .. ' übersprungen.',
+			.. same .. ' bleiben, wie sie sind, ' .. skip .. ' übersprungen.',
 	}
 	if skip > 0 then
 		local why = {}
@@ -95,7 +95,8 @@ local function apply(catalog, list, cfg)
 		local keyword = cfg.keyword and catalog:createKeyword(cfg.keyword, {}, false, nil, true)
 		for _, e in ipairs(list) do
 			if e.plan.state == 'change' then
-				local settings = { LuminanceSmoothing = e.plan.lum }
+				local settings = {}
+				if e.plan.lum then settings.LuminanceSmoothing = e.plan.lum end
 				if e.plan.color then settings.ColorNoiseReduction = e.plan.color end
 				e.photo:applyDevelopSettings(settings, TITLE)
 				if keyword then e.photo:addKeyword(keyword) end
