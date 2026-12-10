@@ -17,11 +17,11 @@ return {
 
 	-- Hauptfenster und Rauschreduzierung nach ISO (ersetzt Bulk Develop)
 	LrLibraryMenuItems = {
-		{ title = 'WNE Preset Sync...', file = 'MainDialog.lua' },
+		{ title = 'Presets synchronisieren...', file = 'MainDialog.lua' },
 		{ title = 'Rauschreduzierung nach ISO...', file = 'IsoDialog.lua' },
 	},
 	LrExportMenuItems = {
-		{ title = 'WNE Preset Sync...', file = 'MainDialog.lua' },
+		{ title = 'Presets synchronisieren...', file = 'MainDialog.lua' },
 		{ title = 'Rauschreduzierung nach ISO...', file = 'IsoDialog.lua' },
 	},
 

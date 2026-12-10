@@ -1,6 +1,6 @@
 --[[----------------------------------------------------------------------------
 MainDialog.lua
-Datei > Plug-in-Extras > WNE Preset Sync...
+Datei > Plug-in-Extras > Presets synchronisieren...
 Ein Fenster: zeigt den Stand und bietet alle Aktionen an.
 ------------------------------------------------------------------------------]]
 

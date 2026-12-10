@@ -10,7 +10,7 @@ Lightroom-Classic-Plugin für das Fototeam von [Weihnachten neu erleben](https:/
 
 ## Benutzung
 
-**Datei > Plug-in-Extras > WNE Preset Sync…** öffnet ein Fenster:
+**Datei > Plug-in-Extras > Presets synchronisieren…** öffnet ein Fenster:
 
 - **Dein Name**: Vor- und Nachname (Pflichtfelder). Er landet in jedem exportierten Dateinamen, z. B. `20271210-193015-ErikaMustermann-IMG_0001.jpg`.
 - **Presets**: Stand jedes Presets auf diesem Rechner.
