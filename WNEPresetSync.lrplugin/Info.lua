@@ -23,5 +23,5 @@ return {
 		{ title = 'WNE Preset Sync...', file = 'MainDialog.lua' },
 	},
 
-	VERSION = { major = 0, minor = 7, revision = 2, build = 0 },
+	VERSION = { major = 0, minor = 7, revision = 3, build = 0 },
 }
