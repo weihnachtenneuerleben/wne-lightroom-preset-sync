@@ -23,5 +23,10 @@ return {
 		{ title = 'WNE Preset Sync...', file = 'MainDialog.lua' },
 	},
 
-	VERSION = { major = 0, minor = 7, revision = 3, build = 0 },
+	-- Nachbearbeitungsaktion im Export-Dialog (ersetzt den Metadata Wrangler)
+	LrExportFilterProvider = {
+		{ title = 'WNE Datumsstichwort', file = 'DateKeywordFilter.lua', id = 'datumsstichwort' },
+	},
+
+	VERSION = { major = 0, minor = 8, revision = 0, build = 0 },
 }

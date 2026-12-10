@@ -20,6 +20,7 @@ local Report = require 'Report'
 local Source = require 'Source'
 local Sync = require 'Sync'
 local Update = require 'Update'
+local ExifTool = require 'ExifTool'
 
 local HOME = 'https://weihnachten-neu-erleben.de/'
 local GRAY = LrColor(0.55, 0.55, 0.55)
@@ -318,18 +319,29 @@ LrTasks.startAsyncTask(function()
 
 			section(f, 'Presets', presetBox),
 
-			section(f, 'Zusatzmodule von Jeffrey Friedl', {
+			section(f, 'Zusatzmodule', {
 				spacing = f:label_spacing(),
-				f:row {
+				-- Datumsstichwort: alte Presets brauchen den Wrangler, neue den
+				-- eigenen Filter; nur die passende Zeile kommt ins Fenster
+				first.needsWrangler and f:row {
 					spacing = f:label_spacing(),
 					f:picture { value = LrView.bind 'wranglerIcon' },
 					f:static_text { title = 'Metadata Wrangler', width = LrView.share 'labelCol' },
 					f:static_text { title = LrView.bind 'wranglerText', fill_horizontal = 1 },
+				} or f:row {
+					spacing = f:label_spacing(),
+					f:picture { value = icon(ExifTool.available() and 'ok' or 'error') },
+					f:static_text { title = 'Datumsstichwort', width = LrView.share 'labelCol' },
+					f:static_text {
+						title = ExifTool.available() and ('eingebaut (ExifTool ' .. ExifTool.version() .. ')')
+							or 'nicht verfügbar, braucht macOS',
+						fill_horizontal = 1,
+					},
 				},
 				f:row {
 					spacing = f:label_spacing(),
 					f:picture { value = LrView.bind 'bulkIcon' },
-					f:static_text { title = 'Bulk Develop', width = LrView.share 'labelCol' },
+					f:static_text { title = 'Bulk Develop (Friedl)', width = LrView.share 'labelCol' },
 					f:static_text { title = LrView.bind 'bulkText', fill_horizontal = 1 },
 				},
 			}),

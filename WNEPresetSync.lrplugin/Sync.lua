@@ -81,12 +81,16 @@ function Sync.run(apply, name, pkg)
 	local stamp = LrDate.timeToUserFormat(LrDate.currentTime(), '%Y%m%d-%H%M%S')
 	local backupDir = LrPathUtils.child(join(base, PresetLogic.BACKUP), stamp)
 	local changed, changedDevelop = false, false
+	local needsWrangler = false
 
 	for _, item in ipairs(pkg.items) do
 		local r = { item = item }
 		local src = Files.childPath(pkg.base, item.file)
 		local content = readAll(src)
-		if content and item.kind == 'export' then content = PresetLogic.personalize(content, name) end
+		if content and item.kind == 'export' then
+			content = PresetLogic.personalize(content, name)
+			if PresetLogic.usesWrangler(content) then needsWrangler = true end
+		end
 		if not content then
 			r.state = 'missing'
 		else
@@ -135,6 +139,7 @@ function Sync.run(apply, name, pkg)
 	return {
 		results = results,
 		friedl = friedl,
+		needsWrangler = needsWrangler,
 		modulesDir = modules,
 		changed = changed,
 		changedDevelop = changedDevelop,

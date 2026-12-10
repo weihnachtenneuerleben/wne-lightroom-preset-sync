@@ -205,6 +205,38 @@ function PresetLogic.pluginZipUrl(tag)
 		.. '/WNEPresetSync-' .. v .. '.zip'
 end
 
+--- Datumsstichwort (Ersatz für den Metadata Wrangler): Aufnahmedatum als JJJJMMTT
+--- year, month, day als Zahlen; nil wenn unvollständig oder unplausibel
+function PresetLogic.dateKeyword(year, month, day)
+	year, month, day = tonumber(year), tonumber(month), tonumber(day)
+	if not (year and month and day) then return nil end
+	if year < 1900 or year > 2999 or month < 1 or month > 12 or day < 1 or day > 31 then return nil end
+	return string.format('%04d%02d%02d', year, month, day)
+end
+
+--- Zeilen einer ExifTool-Argumentdatei: Stichwort ergänzen, ohne es doppelt
+--- einzutragen (erst entfernen, dann hinzufügen), in XMP und IPTC.
+--- Nur Stichwörter aus Ziffern; der Pfad steht allein auf der letzten Zeile.
+function PresetLogic.keywordArgs(keyword, path)
+	if type(keyword) ~= 'string' or not keyword:match('^%d+$') then return nil end
+	if type(path) ~= 'string' or path == '' or path:find('[\r\n]') then return nil end
+	return {
+		'-overwrite_original',
+		'-P',
+		'-m',
+		'-XMP-dc:Subject-=' .. keyword,
+		'-XMP-dc:Subject+=' .. keyword,
+		'-IPTC:Keywords-=' .. keyword,
+		'-IPTC:Keywords+=' .. keyword,
+		path,
+	}
+end
+
+--- Braucht ein Export-Preset den Metadata Wrangler von Jeffrey Friedl?
+function PresetLogic.usesWrangler(content)
+	return type(content) == 'string' and content:find('info.regex.lightroom.export.metadatawrangler', 1, true) ~= nil
+end
+
 --- Pfad für eine URL kodieren: "develop/WNE b&w.xmp" -> "develop/WNE%20b%26w.xmp"
 function PresetLogic.urlPath(path)
 	return (path:gsub('[^%w%-%._~/]', function(c) return string.format('%%%02X', c:byte()) end))

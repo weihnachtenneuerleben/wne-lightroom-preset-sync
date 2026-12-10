@@ -47,7 +47,13 @@ Unten im Fenster steht, welches Paket gerade gilt.
 - Liegt ein WNE-Preset mit gleicher Kennung an anderer Stelle (z. B. vom Vorjahr unter „Benutzervorgaben“), wird diese Datei ins Backup verschoben und das Preset nach `WNE` gelegt. So erscheint es nur einmal.
 - Eine WNE-Datei mit anderem Inhalt wird vor dem Überschreiben gesichert.
 - Das Backup liegt unter `Adobe/Lightroom/WNE Preset Sync/Backup/<Zeitpunkt>`, mit dem ursprünglichen Ordnerpfad.
-- Metadata Wrangler und Bulk Develop von Jeffrey Friedl werden nur gesucht, nicht installiert.
+- Metadata Wrangler und Bulk Develop von Jeffrey Friedl werden nur gesucht, nicht installiert. Den Wrangler braucht es nur, solange ein Export-Preset ihn noch verwendet.
+
+## Datumsstichwort
+
+Das Plugin bringt die Nachbearbeitungsaktion **WNE Datumsstichwort** mit (Export-Dialog, links unter „Nachbearbeitungsaktionen“). Sie schreibt das Aufnahmedatum als Stichwort `JJJJMMTT`, z. B. `20261210`, in jede exportierte Datei, zusätzlich zu den vorhandenen Stichwörtern und ohne Doppel. Das ersetzt den Metadata Wrangler, der dafür bisher nötig war.
+
+Dafür liegt [ExifTool](https://exiftool.org/) von Phil Harvey im Plugin (Ordner `exiftool`, läuft mit dem Perl von macOS). Nur macOS.
 - Nicht erkannt wird „Vorgaben mit Katalog speichern“: Dann liegen Presets beim Katalog.
 
 ## Für die Teamleitung
@@ -75,4 +81,4 @@ lua test/logic_test.lua
 
 ## Lizenz
 
-MIT, siehe [LICENSE](LICENSE).
+MIT, siehe [LICENSE](LICENSE). Die mitgelieferte ExifTool steht unter der Lizenz von Perl (siehe `WNEPresetSync.lrplugin/exiftool/README`).
