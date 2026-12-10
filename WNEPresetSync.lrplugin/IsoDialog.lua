@@ -61,9 +61,11 @@ local function summary(list, cameras, skipped, cfg, origin)
 		elseif e.plan.state == 'same' then same = same + 1
 		else skip = skip + 1 end
 	end
+	local parts = { change .. (change == 1 and ' wird' or ' werden') .. ' geändert' }
+	if same > 0 then parts[#parts + 1] = same .. (same == 1 and ' bleibt' or ' bleiben') .. ' unverändert' end
+	if skip > 0 then parts[#parts + 1] = skip .. ' übersprungen' end
 	local lines = {
-		plural(#list, 'Foto', 'Fotos') .. ' ausgewählt: ' .. change .. ' werden geändert, '
-			.. same .. ' bleiben, wie sie sind, ' .. skip .. ' übersprungen.',
+		plural(#list, 'Foto', 'Fotos') .. ' ausgewählt: ' .. table.concat(parts, ', ') .. '.',
 	}
 	if skip > 0 then
 		local why = {}
