@@ -70,7 +70,7 @@ function IsoRules.parse(text)
 				if r.key == '' then return nil, where .. 'Kamera fehlt' end
 				local art = ART[IsoRules.norm(f[2])]
 				if not art then return nil, where .. 'Art muss Luminanz oder Farbe sein' end
-				r.art = art.key
+				r.art, r.default = art.key, art.default
 				local id = r.key .. '|' .. r.art
 				if seen[id] then return nil, where .. f[1] .. ' / ' .. art.name .. ' steht doppelt' end
 				seen[id] = true
@@ -124,12 +124,15 @@ function IsoRules.match(rules, make, model, art)
 	return best, how
 end
 
---- Zielwert nach Regel: ISO (logarithmisch zwischen den Grenzen), plus
+--- Zielwert nach Regel: ISO (unter dem Bereich der Lightroom-Standard wie in
+--- Bulk Develop, darüber der Endwert, dazwischen logarithmisch), plus
 --- Zuschlag je +1 EV angehobener Belichtung, dann je +10 angehobener Tiefen
 --- (Prozent oder Punkte), höchstens max, ganzzahlig
 function IsoRules.value(rule, iso, exposure, shadows)
 	local v
-	if iso <= rule.isoLow then
+	if iso < rule.isoLow then
+		v = rule.default or 0
+	elseif iso == rule.isoLow then
 		v = rule.low
 	elseif iso >= rule.isoHigh then
 		v = rule.high

@@ -78,7 +78,10 @@ eq(R.value(zl, 4500, 0, 0), 37, 'Z6_3 Luminanz ISO 4500')
 eq(R.value(zl, 3200, 0, 40), 25, 'Z6_3 Tiefen +0')
 eq(R.value(zf, 3200, 0, 20), 45, 'Z6_3 Farbe 25 + 2 x 10 Punkte')
 eq(R.value(zf, 3200, 1, 20), 50, 'Z6_3 Farbe mit Obergrenze')
-eq(R.value(zf, 720, 0, 0), 0, 'Z6_3 Farbe unter dem Bereich: Startwert 0')
+eq(R.value(zf, 720, 0, 0), 25, 'Z6_3 Farbe unter dem Bereich: Lightroom-Standard 25')
+eq(R.value(zf, 1600, 0, 0), 0, 'Z6_3 Farbe an der unteren Grenze: Startwert')
+eq(R.value(zf, 720, 1, 20), 50, 'Zuschläge auch unter dem Bereich')
+eq(R.value(zl, 720, 0.5, 0), 5, 'Luminanz unter dem Bereich mit +0,5 EV')
 
 -- Fotos
 eq(R.isRaw('RAW', '/a/b.NEF'), true, 'NEF')
@@ -113,10 +116,14 @@ eq(p.lum, 25, 'Z6_3 überschreibt von Hand gesetzte Luminanz')
 eq(p.color, nil, 'Z6_3 Farbe stimmt schon')
 z.iso = 720
 p = R.plan(cfg.rules, z)
-eq(p.lum, 0, 'Z6_3 ISO 720 Luminanz 0')
-eq(p.color, 0, 'Z6_3 ISO 720 Farbe 0')
-z.lum, z.color = 0, 0
-eq(R.plan(cfg.rules, z).state, 'same', 'Z6_3 zweiter Lauf ändert nichts')
+eq(p.lum, 0, 'Z6_3 ISO 720 Luminanz zurück auf 0')
+eq(p.color, nil, 'Z6_3 ISO 720 Farbe bleibt 25')
+z.lum = 0
+eq(R.plan(cfg.rules, z).state, 'same', 'Z6_3 unbearbeitet unter dem Bereich: nichts zu tun')
+z.exposure = 1
+p = R.plan(cfg.rules, z)
+eq(p.lum, 10, 'Z6_3 ISO 720 +1 EV Luminanz')
+eq(p.color, 35, 'Z6_3 ISO 720 +1 EV Farbe')
 
 -- Farbe nur bei Standard 25
 local fc = R.parse('Standard | Farbe | 1600-3200 | 25-40 | 0 | 0 | 50 | ja').rules
