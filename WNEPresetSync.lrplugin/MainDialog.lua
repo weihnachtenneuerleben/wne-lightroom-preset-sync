@@ -148,8 +148,6 @@ LrTasks.startAsyncTask(function()
 				props['p' .. i .. 'Text'] = text
 				props['p' .. i .. 'Detail'] = detail
 			end
-			props.wranglerIcon = icon(out.friedl.wrangler and 'ok' or 'warn')
-			props.wranglerText = out.friedl.wrangler and 'installiert' or 'fehlt, wird für das Datumsstichwort gebraucht'
 			props.sourceText = Report.source(pkg)
 			props.pending = applied and 0 or Report.pending(out)
 		end
@@ -319,14 +317,7 @@ LrTasks.startAsyncTask(function()
 
 			section(f, 'Zusatzmodule', {
 				spacing = f:label_spacing(),
-				-- Datumsstichwort: alte Presets brauchen den Wrangler, neue den
-				-- eigenen Filter; nur die passende Zeile kommt ins Fenster
-				first.needsWrangler and f:row {
-					spacing = f:label_spacing(),
-					f:picture { value = LrView.bind 'wranglerIcon' },
-					f:static_text { title = 'Metadata Wrangler', width = LrView.share 'labelCol' },
-					f:static_text { title = LrView.bind 'wranglerText', fill_horizontal = 1 },
-				} or f:row {
+				f:row {
 					spacing = f:label_spacing(),
 					f:picture { value = icon(ExifTool.available() and 'ok' or 'error') },
 					f:static_text { title = 'Datumsstichwort', width = LrView.share 'labelCol' },

@@ -1,6 +1,6 @@
 --[[----------------------------------------------------------------------------
 IsoRules.lua
-Rauschreduzierung nach ISO (Ersatz für "Bulk Develop" von Jeffrey Friedl).
+Rauschreduzierung nach ISO.
 Reine Funktionen ohne Lightroom-Abhängigkeit (testbar mit lua).
 
 Regeln kommen als Datei iso-regeln.txt mit dem Preset-Paket. Eine Zeile je
@@ -124,8 +124,8 @@ function IsoRules.match(rules, make, model, art)
 	return best, how
 end
 
---- Zielwert nach Regel: ISO (unter dem Bereich der Lightroom-Standard wie in
---- Bulk Develop, darüber der Endwert, dazwischen logarithmisch), plus
+--- Zielwert nach Regel: ISO (unter dem Bereich der Lightroom-Standard,
+--- darüber der Endwert, dazwischen logarithmisch), plus
 --- Zuschlag je +1 EV angehobener Belichtung, dann je +10 angehobener Tiefen
 --- (Prozent oder Punkte), höchstens max, ganzzahlig
 function IsoRules.value(rule, iso, exposure, shadows)

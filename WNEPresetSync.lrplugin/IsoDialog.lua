@@ -2,8 +2,8 @@
 IsoDialog.lua
 Datei > Plug-in-Extras > Rauschreduzierung nach ISO...
 Setzt für die ausgewählten Raw-Fotos die Rauschreduzierung nach den
-Team-Regeln (iso-regeln.txt aus dem Preset-Paket). Ersetzt "Bulk Develop"
-von Jeffrey Friedl. Zeigt vorher, was sich ändert; ein Rückgängig-Schritt.
+Team-Regeln (iso-regeln.txt aus dem Preset-Paket). Zeigt vorher, was sich
+ändert; ein Rückgängig-Schritt.
 ------------------------------------------------------------------------------]]
 
 local LrApplication = import 'LrApplication'

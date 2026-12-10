@@ -24,7 +24,6 @@ PresetLogic.EXTENSION = { develop = 'xmp', export = 'lrtemplate', filter = 'lrte
 
 PresetLogic.BACKUP = { 'Adobe', 'Lightroom', 'WNE Preset Sync', 'Backup' }
 PresetLogic.CACHE = { 'Adobe', 'Lightroom', 'WNE Preset Sync', 'Paket' }
-PresetLogic.MODULES = { 'Adobe', 'Lightroom', 'Modules' }
 
 --- eindeutige Kennung eines Presets aus dem Dateiinhalt
 --- .xmp: crs:UUID="..."; .lrtemplate: id = "..." (oberste Ebene)
@@ -78,17 +77,6 @@ function PresetLogic.backupParts(base, path)
 		if part ~= '..' and part ~= '.' then parts[#parts + 1] = part end
 	end
 	return parts
-end
-
---- Friedl-Plugins anhand der Ordnernamen im Modules-Ordner erkennen
-function PresetLogic.findFriedl(names)
-	local found = { wrangler = false, bulk = false }
-	for _, n in ipairs(names or {}) do
-		local l = n:lower()
-		if l:find('metadatawrangler', 1, true) then found.wrangler = true end
-		if l:find('bulk%-develop') then found.bulk = true end
-	end
-	return found
 end
 
 --- Name im Dateinamen: "Erika", "Mustermann" -> "ErikaMustermann"
@@ -205,7 +193,7 @@ function PresetLogic.pluginZipUrl(tag)
 		.. '/WNEPresetSync-' .. v .. '.zip'
 end
 
---- Datumsstichwort (Ersatz für den Metadata Wrangler): Aufnahmedatum als JJJJMMTT
+--- Datumsstichwort: Aufnahmedatum als JJJJMMTT
 --- year, month, day als Zahlen; nil wenn unvollständig oder unplausibel
 function PresetLogic.dateKeyword(year, month, day)
 	year, month, day = tonumber(year), tonumber(month), tonumber(day)
@@ -230,11 +218,6 @@ function PresetLogic.keywordArgs(keyword, path)
 		'-IPTC:Keywords+=' .. keyword,
 		path,
 	}
-end
-
---- Braucht ein Export-Preset den Metadata Wrangler von Jeffrey Friedl?
-function PresetLogic.usesWrangler(content)
-	return type(content) == 'string' and content:find('info.regex.lightroom.export.metadatawrangler', 1, true) ~= nil
 end
 
 --- Pfad für eine URL kodieren: "develop/WNE b&w.xmp" -> "develop/WNE%20b%26w.xmp"

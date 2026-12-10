@@ -62,17 +62,6 @@ local function moveToBackup(base, backupDir, path)
 	return true
 end
 
-local function friedlStatus(base)
-	local names = {}
-	local modules = join(base, PresetLogic.MODULES)
-	if LrFileUtils.exists(modules) == 'directory' then
-		for entry in LrFileUtils.directoryEntries(modules) do
-			names[#names + 1] = LrPathUtils.leafName(entry)
-		end
-	end
-	return PresetLogic.findFriedl(names), modules
-end
-
 --- apply = false: nur prüfen. name: Name für den Dateinamen (Export-Presets).
 --- pkg: Paket aus Source.load(). Gibt eine Liste von Ergebnissen zurück.
 function Sync.run(apply, name, pkg)
@@ -81,16 +70,12 @@ function Sync.run(apply, name, pkg)
 	local stamp = LrDate.timeToUserFormat(LrDate.currentTime(), '%Y%m%d-%H%M%S')
 	local backupDir = LrPathUtils.child(join(base, PresetLogic.BACKUP), stamp)
 	local changed, changedDevelop = false, false
-	local needsWrangler = false
 
 	for _, item in ipairs(pkg.items) do
 		local r = { item = item }
 		local src = Files.childPath(pkg.base, item.file)
 		local content = readAll(src)
-		if content and item.kind == 'export' then
-			content = PresetLogic.personalize(content, name)
-			if PresetLogic.usesWrangler(content) then needsWrangler = true end
-		end
+		if content and item.kind == 'export' then content = PresetLogic.personalize(content, name) end
 		if not content then
 			r.state = 'missing'
 		else
@@ -135,12 +120,8 @@ function Sync.run(apply, name, pkg)
 		results[#results + 1] = r
 	end
 
-	local friedl, modules = friedlStatus(base)
 	return {
 		results = results,
-		friedl = friedl,
-		needsWrangler = needsWrangler,
-		modulesDir = modules,
 		changed = changed,
 		changedDevelop = changedDevelop,
 		packageVersion = pkg.version,

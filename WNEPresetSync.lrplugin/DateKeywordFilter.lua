@@ -1,8 +1,8 @@
 --[[----------------------------------------------------------------------------
 DateKeywordFilter.lua
 Nachbearbeitungsaktion "WNE Datumsstichwort": schreibt das Aufnahmedatum als
-Stichwort JJJJMMTT (z. B. 20261210) in jede exportierte Datei. Ersetzt den
-Metadata Wrangler, der im Preset WNE Social Media nur dafür genutzt wurde.
+Stichwort JJJJMMTT (z. B. 20261210) in jede exportierte Datei. Genutzt im
+Preset WNE Social Media.
 Fehlt bei einer Datei das Stichwort, bleibt die Datei trotzdem exportiert;
 am Ende meldet ein Dialog, welche betroffen sind.
 ------------------------------------------------------------------------------]]
