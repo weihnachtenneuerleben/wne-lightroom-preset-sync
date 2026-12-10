@@ -117,19 +117,23 @@ local function change(old, new, default)
 	return (tonumber(old) or default) .. ' → ' .. new
 end
 
--- Spalten der Änderungsliste: Titel, Breite in Zeichen, rechtsbündig
+-- Spalten der Änderungsliste: Titel, Breite in Pixeln, rechtsbündig.
+-- Feste Breiten, weil LrView.share nicht in den Scrollbereich hineinreicht
+-- (Kopf und Zeilen liefen sonst auseinander).
 local COLUMNS = {
-	{ 'Datei', 24 }, { 'ISO', 7, true }, { 'Belichtung', 9, true }, { 'Tiefen', 7, true },
-	{ 'Luminanz', 10, true }, { 'Farbe', 10, true },
+	{ 'Datei', 210 }, { 'ISO', 55, true }, { 'Belichtung', 80, true }, { 'Tiefen', 60, true },
+	{ 'Luminanz', 85, true }, { 'Farbe', 85, true },
 }
+local COL_GAP = 12
+local TABLE_WIDTH = 0
+for _, col in ipairs(COLUMNS) do TABLE_WIDTH = TABLE_WIDTH + col[2] + COL_GAP end
 
 local function tableRow(f, values, opts)
-	local row = { spacing = f:control_spacing() }
+	local row = { spacing = COL_GAP }
 	for i, col in ipairs(COLUMNS) do
 		row[#row + 1] = f:static_text {
 			title = values[i],
-			width = LrView.share('isoCol' .. i),
-			width_in_chars = col[2],
+			width = col[2],
 			alignment = col[3] and 'right' or 'left',
 			font = opts.font,
 			text_color = opts.color,
@@ -215,7 +219,7 @@ local function contents(f, list, cameras, c, cfg, origin)
 		for i, col in ipairs(COLUMNS) do header[i] = col[1] end
 		local tableBody = f:column(rows)
 		local body = c.change > 10
-			and f:scrolled_view { width = 640, height = 230, horizontal_scroller = false, tableBody }
+			and f:scrolled_view { width = TABLE_WIDTH + 24, height = 230, horizontal_scroller = false, tableBody }
 			or tableBody
 		items[#items + 1] = section(f, 'Änderungen', {
 			tableRow(f, header, { font = '<system/small/bold>', color = GRAY }),
