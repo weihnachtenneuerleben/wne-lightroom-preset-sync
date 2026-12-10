@@ -130,4 +130,20 @@ local fc = R.parse('Standard | Farbe | 1600-3200 | 25-40 | 0 | 0 | 50 | ja').rul
 eq(R.plan(fc, { fileFormat = 'RAW', path = '/a', iso = 3200, color = 25 }).color, 40, 'Farbe auf Standard wird gesetzt')
 eq(R.plan(fc, { fileFormat = 'RAW', path = '/a', iso = 3200, color = 10 }).state, 'same', 'Farbe von Hand bleibt')
 
+-- Messwerte aus Bulk Develop (Nikon Z6_3, ISO 1600-64000 -> 0-50, +10 je EV,
+-- Farbe +10 Punkte je +10 Tiefen, höchstens 50)
+local bd = R.parse([[
+Nikon Z6_3 | Luminanz | 1600-64000 | 0-50 | +10 | +0  | 50 | nein
+Nikon Z6_3 | Farbe    | 1600-64000 | 0-50 | +10 | +10 | 50 | nein
+]]).rules
+for _, m in ipairs({
+	{ iso = 2500, lum = 6, color = 6 }, { iso = 2800, lum = 8, color = 8 },
+	{ iso = 3200, lum = 9, color = 9 }, { iso = 4500, lum = 14, color = 14 },
+	{ iso = 1800, exposure = 0.3, shadows = 14, lum = 5, color = 19 },
+}) do
+	local what = 'Bulk Develop ISO ' .. m.iso
+	eq(R.value(bd[1], m.iso, m.exposure, m.shadows), m.lum, what .. ' Luminanz')
+	eq(R.value(bd[2], m.iso, m.exposure, m.shadows), m.color, what .. ' Farbe')
+end
+
 print('OK, ' .. n .. ' Tests')
