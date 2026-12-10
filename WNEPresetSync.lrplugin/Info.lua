@@ -15,12 +15,14 @@ return {
 	LrPluginInfoProvider = 'PluginInfo.lua',
 	LrPluginInfoUrl = 'https://github.com/weihnachtenneuerleben/wne-lightroom-preset-sync',
 
-	-- ein Menüpunkt, alle Aktionen im Fenster
+	-- Hauptfenster und Rauschreduzierung nach ISO (ersetzt Bulk Develop)
 	LrLibraryMenuItems = {
 		{ title = 'WNE Preset Sync...', file = 'MainDialog.lua' },
+		{ title = 'WNE Rauschreduzierung nach ISO...', file = 'IsoDialog.lua' },
 	},
 	LrExportMenuItems = {
 		{ title = 'WNE Preset Sync...', file = 'MainDialog.lua' },
+		{ title = 'WNE Rauschreduzierung nach ISO...', file = 'IsoDialog.lua' },
 	},
 
 	-- Nachbearbeitungsaktion im Export-Dialog (ersetzt den Metadata Wrangler)
@@ -28,5 +30,5 @@ return {
 		{ title = 'WNE Datumsstichwort', file = 'DateKeywordFilter.lua', id = 'datumsstichwort' },
 	},
 
-	VERSION = { major = 0, minor = 8, revision = 1, build = 0 },
+	VERSION = { major = 0, minor = 9, revision = 0, build = 0 },
 }

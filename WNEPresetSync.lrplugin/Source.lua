@@ -26,6 +26,8 @@ Source.RAW = 'https://raw.githubusercontent.com/' .. Source.REPO .. '/'
 Source.PLUGIN_REPO = PresetLogic.PLUGIN_REPO
 Source.PLUGIN_API = 'https://api.github.com/repos/' .. Source.PLUGIN_REPO .. '/releases/latest'
 
+Source.ISO_RULES = 'iso-regeln.txt'
+
 local HEADERS = {
 	{ field = 'User-Agent', value = 'WNE-Preset-Sync-Lightroom-Plugin' },
 	{ field = 'Accept', value = 'application/vnd.github+json' },
@@ -81,6 +83,13 @@ local function fromGitHub()
 		local ok, wErr = Files.writeAll(path, content)
 		if not ok then return nil, tostring(wErr) end
 	end
+	-- Regeln für die Rauschreduzierung nach ISO (ab Paket 2026.12.4, sonst 404)
+	local rules, rErr, rStatus = get(base .. Source.ISO_RULES)
+	if rules then
+		Files.writeAll(LrPathUtils.child(dir, Source.ISO_RULES), rules)
+	elseif rStatus ~= 404 then
+		return nil, rErr .. ' (' .. Source.ISO_RULES .. ')'
+	end
 	Files.writeAll(LrPathUtils.child(dir, 'manifest.txt'), manifest)
 	Files.writeAll(mark, tag)
 	Files.writeAll(LrPathUtils.child(root, 'aktuell.txt'), tag)
@@ -110,6 +119,21 @@ function Source.load()
 	local fallback = fromCache() or bundled()
 	if fallback then fallback.note = why end
 	return fallback, why
+end
+
+--- Text der ISO-Regeln aus dem Paket, sonst die im Plugin mitgelieferten.
+--- Gibt Text und Herkunft ("Paket 2026.12.4") zurück, oder nil.
+function Source.isoRules(pkg)
+	if pkg then
+		local text = Files.readAll(LrPathUtils.child(pkg.base, Source.ISO_RULES))
+		if text then return text, 'Paket ' .. tostring(pkg.version) end
+	end
+	local dir = LrPathUtils.child(_PLUGIN.path, 'presets')
+	local text = Files.readAll(LrPathUtils.child(dir, Source.ISO_RULES))
+	if text then
+		return text, 'im Plugin mitgeliefert (' .. (trim(Files.readAll(LrPathUtils.child(dir, 'VERSION'))) or '?') .. ')'
+	end
+	return nil
 end
 
 --- Tag des neuesten Plugin-Releases ("v0.7.0") oder nil und Grund

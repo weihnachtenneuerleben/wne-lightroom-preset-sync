@@ -47,7 +47,7 @@ Unten im Fenster steht, welches Paket gerade gilt.
 - Liegt ein WNE-Preset mit gleicher Kennung an anderer Stelle (z. B. vom Vorjahr unter „Benutzervorgaben“), wird diese Datei ins Backup verschoben und das Preset nach `WNE` gelegt. So erscheint es nur einmal.
 - Eine WNE-Datei mit anderem Inhalt wird vor dem Überschreiben gesichert.
 - Das Backup liegt unter `Adobe/Lightroom/WNE Preset Sync/Backup/<Zeitpunkt>`, mit dem ursprünglichen Ordnerpfad.
-- Metadata Wrangler und Bulk Develop von Jeffrey Friedl werden nur gesucht, nicht installiert. Den Wrangler braucht es nur, solange ein Export-Preset ihn noch verwendet.
+- Der Metadata Wrangler von Jeffrey Friedl wird nur gesucht, nicht installiert, und nur, solange ein Export-Preset ihn noch verwendet. Bulk Develop braucht es nicht mehr.
 
 ## Datumsstichwort
 
@@ -56,6 +56,14 @@ Das Plugin bringt die Nachbearbeitungsaktion **WNE Datumsstichwort** mit (Export
 Dafür liegt [ExifTool](https://exiftool.org/) von Phil Harvey im Plugin (Ordner `exiftool`, läuft mit dem Perl von macOS). Nur macOS.
 - Nicht erkannt wird „Vorgaben mit Katalog speichern“: Dann liegen Presets beim Katalog.
 
+## Rauschreduzierung nach ISO
+
+Bibliothek > Zusatzmoduloptionen > **WNE Rauschreduzierung nach ISO...** setzt für die ausgewählten Raw-Fotos die Luminanz- und Farb-Rauschreduzierung nach den Team-Regeln, ersetzt also Bulk Develop von Jeffrey Friedl.
+
+- Die Regeln stehen in `iso-regeln.txt` im Preset-Repo und kommen mit dem Preset-Release: je Kamera ein ISO-Bereich, in dem die Luminanz logarithmisch steigt, Zuschläge für angehobene Belichtung und Tiefen, eine Obergrenze und die Farb-Rauschreduzierung. Es gilt die genaueste Zeile: Modell vor Hersteller vor Standard.
+- Vorher zeigt ein Fenster, wie viele Fotos sich ändern, je Kamera mit der verwendeten Regel. Erst „… Fotos ändern“ wendet es an, rückgängig in einem Schritt.
+- Übersprungen werden JPEGs, Videos, HDR- und Pano-DNGs und Fotos ohne ISO. Geänderte Fotos bekommen das Stichwort aus der Datei (z. B. `auto-iso-update`).
+
 ## Für die Teamleitung
 
 **Presets ändern:** im Repo [wne-lightroom-presets](https://github.com/weihnachtenneuerleben/wne-lightroom-presets), Anleitung dort. Erst ein neues Release kommt bei den Fotografen an.
@@ -63,7 +71,7 @@ Dafür liegt [ExifTool](https://exiftool.org/) von Phil Harvey im Plugin (Ordner
 **Plugin veröffentlichen:**
 
 1. Version in `WNEPresetSync.lrplugin/Info.lua` erhöhen (und in `test/logic_test.lua`).
-2. `presets/` mit dem neuesten Preset-Release abgleichen (Rückfall ohne Internet) und `presets/VERSION` anpassen.
+2. `presets/` mit dem neuesten Preset-Release abgleichen (Rückfall ohne Internet, samt `iso-regeln.txt`) und `presets/VERSION` anpassen.
 3. Committen, pushen und einen Tag `v<Version>` setzen. Die Nachricht wird zum Release-Text:
 
    ```
@@ -77,6 +85,7 @@ GitHub führt dann die Tests aus (Lua 5.1 wie in Lightroom), prüft mit `tools/c
 
 ```
 lua test/logic_test.lua
+lua test/iso_test.lua
 ```
 
 ## Lizenz

@@ -150,8 +150,6 @@ LrTasks.startAsyncTask(function()
 			end
 			props.wranglerIcon = icon(out.friedl.wrangler and 'ok' or 'warn')
 			props.wranglerText = out.friedl.wrangler and 'installiert' or 'fehlt, wird für das Datumsstichwort gebraucht'
-			props.bulkIcon = icon(out.friedl.bulk and 'ok' or 'warn')
-			props.bulkText = out.friedl.bulk and 'installiert' or 'fehlt'
 			props.sourceText = Report.source(pkg)
 			props.pending = applied and 0 or Report.pending(out)
 		end
@@ -340,9 +338,12 @@ LrTasks.startAsyncTask(function()
 				},
 				f:row {
 					spacing = f:label_spacing(),
-					f:picture { value = LrView.bind 'bulkIcon' },
-					f:static_text { title = 'Bulk Develop (Friedl)', width = LrView.share 'labelCol' },
-					f:static_text { title = LrView.bind 'bulkText', fill_horizontal = 1 },
+					f:picture { value = icon('ok') },
+					f:static_text { title = 'Rauschreduzierung', width = LrView.share 'labelCol' },
+					f:static_text {
+						title = 'eingebaut: Zusatzmoduloptionen > WNE Rauschreduzierung nach ISO',
+						fill_horizontal = 1,
+					},
 				},
 			}),
 

@@ -40,5 +40,11 @@ while IFS= read -r f; do
 		FAIL=1
 	fi
 done < "$TMP/files"
+# ISO-Regeln: im Release vorhanden -> identisch mitliefern; sonst auch nicht mitliefern
+if curl -fsSL -o "$TMP/iso" "$RAW/iso-regeln.txt" 2>/dev/null; then
+	if cmp -s "$TMP/iso" "$P/iso-regeln.txt"; then echo "ok: iso-regeln.txt"; else echo "FEHLER: iso-regeln.txt weicht von $LATEST ab"; FAIL=1; fi
+elif [ -e "$P/iso-regeln.txt" ]; then
+	echo "FEHLER: $P/iso-regeln.txt gibt es in $LATEST nicht"; FAIL=1
+fi
 [ "$FAIL" = 0 ] || exit 1
 echo "ok: presets/ entspricht Preset-Release $LATEST"
