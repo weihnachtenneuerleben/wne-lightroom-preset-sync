@@ -10,7 +10,7 @@ Lightroom-Classic-Plugin für das Fototeam von [Weihnachten neu erleben](https:/
 
 ## Benutzung
 
-**Bibliothek > Zusatzmoduloptionen > WNE Preset Sync…** öffnet ein Fenster:
+**Datei > Plug-in-Extras > WNE Preset Sync…** öffnet ein Fenster:
 
 - **Dein Name**: Vor- und Nachname (Pflichtfelder). Er landet in jedem exportierten Dateinamen, z. B. `20271210-193015-ErikaMustermann-IMG_0001.jpg`.
 - **Presets**: Stand jedes Presets auf diesem Rechner.
@@ -58,7 +58,7 @@ Dafür liegt [ExifTool](https://exiftool.org/) von Phil Harvey im Plugin (Ordner
 
 ## Rauschreduzierung nach ISO
 
-Bibliothek > Zusatzmoduloptionen > **WNE Rauschreduzierung nach ISO...** setzt für die ausgewählten Raw-Fotos die Luminanz- und Farb-Rauschreduzierung nach den Team-Regeln, ersetzt also Bulk Develop von Jeffrey Friedl.
+Datei > Plug-in-Extras > **Rauschreduzierung nach ISO...** setzt für die ausgewählten Raw-Fotos die Luminanz- und Farb-Rauschreduzierung nach den Team-Regeln, ersetzt also Bulk Develop von Jeffrey Friedl.
 
 - Die Regeln stehen in `iso-regeln.txt` im Preset-Repo und kommen mit dem Preset-Release. Je Kamera gibt es eine Zeile für Luminanz und optional eine für Farbe, wie in Bulk Develop: ISO-Bereich, in dem der Wert logarithmisch steigt (darunter gilt der Lightroom-Standard), Zuschläge für angehobene Belichtung und Tiefen (Tiefen in Prozent oder Punkten), Obergrenze und ob nur Werte auf dem Lightroom-Standard geändert werden, sodass von Hand gesetzte Werte bleiben. Für jede Art gilt die genaueste Zeile: Modell vor Hersteller vor Standard; ohne passende Zeile bleibt der Wert.
 - Vorher zeigt ein Fenster, wie viele Fotos sich ändern, je Kamera mit der verwendeten Regel. Erst „… Fotos ändern“ wendet es an, rückgängig in einem Schritt.

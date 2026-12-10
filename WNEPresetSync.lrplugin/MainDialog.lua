@@ -1,6 +1,6 @@
 --[[----------------------------------------------------------------------------
 MainDialog.lua
-Bibliothek/Datei > Zusatzmoduloptionen > WNE Preset Sync...
+Datei > Plug-in-Extras > WNE Preset Sync...
 Ein Fenster: zeigt den Stand und bietet alle Aktionen an.
 ------------------------------------------------------------------------------]]
 
@@ -341,7 +341,7 @@ LrTasks.startAsyncTask(function()
 					f:picture { value = icon('ok') },
 					f:static_text { title = 'Rauschreduzierung', width = LrView.share 'labelCol' },
 					f:static_text {
-						title = 'eingebaut: Zusatzmoduloptionen > WNE Rauschreduzierung nach ISO',
+						title = 'eingebaut: Plug-in-Extras > Rauschreduzierung nach ISO',
 						fill_horizontal = 1,
 					},
 				},

@@ -1,6 +1,6 @@
 --[[----------------------------------------------------------------------------
 IsoDialog.lua
-Bibliothek/Datei > Zusatzmoduloptionen > WNE Rauschreduzierung nach ISO...
+Datei > Plug-in-Extras > Rauschreduzierung nach ISO...
 Setzt für die ausgewählten Raw-Fotos die Rauschreduzierung nach den
 Team-Regeln (iso-regeln.txt aus dem Preset-Paket). Ersetzt "Bulk Develop"
 von Jeffrey Friedl. Zeigt vorher, was sich ändert; ein Rückgängig-Schritt.
@@ -15,7 +15,7 @@ local LrView = import 'LrView'
 local IsoRules = require 'IsoRules'
 local Source = require 'Source'
 
-local TITLE = 'WNE Rauschreduzierung nach ISO'
+local TITLE = 'Rauschreduzierung nach ISO'
 local MAX_ROWS = 300
 local GRAY = LrColor(0.55, 0.55, 0.55)
 
@@ -183,7 +183,7 @@ local function contents(f, list, cameras, c, cfg, origin)
 					f:picture { value = icon(cam.change > 0 and 'warn' or 'ok') },
 					f:static_text { title = cam.name, font = '<system/bold>', width = LrView.share 'camName' },
 					f:static_text {
-						title = plural(cam.count, 'Foto', 'Fotos') .. (cam.change > 0 and ('  ·  ' .. cam.change .. ' anpassen') or '  ·  passen'),
+						title = plural(cam.count, 'Foto', 'Fotos') .. (cam.change > 0 and ('  ·  ' .. cam.change .. ' anpassen') or (cam.count == 1 and '  ·  passt' or '  ·  passen')),
 						fill_horizontal = 1,
 					},
 				},

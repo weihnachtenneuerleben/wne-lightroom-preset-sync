@@ -87,7 +87,7 @@ local function sectionsForTopOfDialog(f, props)
 						font = '<system/bold>',
 					},
 					f:static_text {
-						title = 'Start: Bibliothek > Zusatzmoduloptionen > WNE Preset Sync...',
+						title = 'Start: Datei > Plug-in-Extras > WNE Preset Sync...',
 						font = '<system/small>',
 					},
 					f:static_text { title = 'Version ' .. version, font = '<system/small>' },
