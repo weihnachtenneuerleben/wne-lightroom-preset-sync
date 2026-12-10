@@ -16,6 +16,25 @@ local Source = require 'Source'
 
 local TITLE = 'WNE Rauschreduzierung nach ISO'
 local MAX_CAMERAS = 12
+local MAX_DETAILS = 10
+
+-- Zahl mit Komma, ohne überflüssige Nullen (0,7 / 1 / -0,35)
+local function num(v)
+	v = tonumber(v) or 0
+	local s = string.format('%.2f', v):gsub('0+$', ''):gsub('%.$', '')
+	if v > 0 then s = '+' .. s end
+	return (s:gsub('%.', ','))
+end
+
+-- eine Zeile je geändertem Foto: Name, Ausgangslage, alt -> neu
+local function detail(e)
+	local d = e.info
+	local parts = {}
+	if e.plan.lum then parts[#parts + 1] = 'Luminanz ' .. (tonumber(d.lum) or 0) .. ' → ' .. e.plan.lum end
+	if e.plan.color then parts[#parts + 1] = 'Farbe ' .. (tonumber(d.color) or 25) .. ' → ' .. e.plan.color end
+	return d.name .. ' (ISO ' .. tostring(d.iso) .. ', Belichtung ' .. num(d.exposure) .. ', Tiefen ' .. num(d.shadows) .. '): '
+		.. table.concat(parts, ', ')
+end
 
 local function plural(n, one, many) return n .. ' ' .. (n == 1 and one or many) end
 
@@ -42,13 +61,18 @@ local function inspect(catalog, photos, rules, progress)
 		if progress:isCanceled() then return nil end
 		local r, f = raw[photo] or {}, fmt[photo] or {}
 		local ds = photo:getDevelopSettings() or {}
-		local p = IsoRules.plan(rules, {
+		local info = {
 			fileFormat = r.fileFormat, path = r.path, iso = r.isoSpeedRating,
 			make = f.cameraMake, model = f.cameraModel,
 			lum = ds.LuminanceSmoothing, color = ds.ColorNoiseReduction,
 			exposure = ds.Exposure2012, shadows = ds.Shadows2012,
-		})
-		list[#list + 1] = { photo = photo, plan = p }
+		}
+		info.name = type(r.path) == 'string' and (r.path:match('([^/\\]+)$') or r.path) or '?'
+		if photo:getRawMetadata('isVirtualCopy') then
+			info.name = info.name .. ' (' .. (photo:getFormattedMetadata('copyName') or 'Kopie') .. ')'
+		end
+		local p = IsoRules.plan(rules, info)
+		list[#list + 1] = { photo = photo, plan = p, info = info }
 		if p.state == 'skip' then
 			skipped[p.reason] = (skipped[p.reason] or 0) + 1
 		else
@@ -95,6 +119,12 @@ local function summary(list, cameras, skipped, cfg, origin)
 		end
 		lines[#lines + 1] = c.name .. ': ' .. plural(c.count, 'Foto', 'Fotos') .. ', ' .. c.change
 			.. ' ändern – ' .. c.rules
+	end
+	if change > 0 and change <= MAX_DETAILS then
+		lines[#lines + 1] = ''
+		for _, e in ipairs(list) do
+			if e.plan.state == 'change' then lines[#lines + 1] = detail(e) end
+		end
 	end
 	lines[#lines + 1] = ''
 	lines[#lines + 1] = 'Regeln: ' .. origin .. '.'
@@ -157,7 +187,7 @@ LrFunctionContext.postAsyncTaskWithContext(TITLE, function(context)
 	if change == 0 then
 		LrDialogs.presentModalDialog {
 			title = TITLE,
-			contents = f:static_text { title = text2, width_in_chars = 70, height_in_lines = height },
+			contents = f:static_text { title = text2, width_in_chars = 90, height_in_lines = height },
 			cancelVerb = '< exclude >',
 			actionVerb = 'OK',
 		}
@@ -165,7 +195,7 @@ LrFunctionContext.postAsyncTaskWithContext(TITLE, function(context)
 	end
 	local result = LrDialogs.presentModalDialog {
 		title = TITLE,
-		contents = f:static_text { title = text2, width_in_chars = 70, height_in_lines = height },
+		contents = f:static_text { title = text2, width_in_chars = 90, height_in_lines = height },
 		actionVerb = plural(change, 'Foto', 'Fotos') .. ' ändern',
 	}
 	if result ~= 'ok' then return end
