@@ -120,19 +120,35 @@ local function summary(list, cameras, skipped, cfg, origin)
 		lines[#lines + 1] = c.name .. ': ' .. plural(c.count, 'Foto', 'Fotos') .. ', ' .. c.change
 			.. ' ändern – ' .. c.rules
 	end
-	if change > 0 and change <= MAX_DETAILS then
-		lines[#lines + 1] = ''
-		for _, e in ipairs(list) do
-			if e.plan.state == 'change' then lines[#lines + 1] = detail(e) end
-		end
+	local details = {}
+	for _, e in ipairs(list) do
+		if e.plan.state == 'change' then details[#details + 1] = detail(e) end
 	end
-	lines[#lines + 1] = ''
-	lines[#lines + 1] = 'Regeln: ' .. origin .. '.'
+	local foot = { 'Regeln: ' .. origin .. '.' }
 	if cfg.keyword then
-		lines[#lines + 1] = 'Geänderte Fotos bekommen das Stichwort „' .. cfg.keyword .. '“.'
+		foot[#foot + 1] = 'Geänderte Fotos bekommen das Stichwort „' .. cfg.keyword .. '“.'
 	end
-	lines[#lines + 1] = 'Rückgängig in einem Schritt mit Bearbeiten > Rückgängig.'
-	return table.concat(lines, '\n'), change, #lines
+	foot[#foot + 1] = 'Rückgängig in einem Schritt mit Bearbeiten > Rückgängig.'
+	return { head = lines, details = details, foot = foot }, change
+end
+
+-- Fensterinhalt: wenige Änderungen direkt, viele in einem Feld zum Scrollen
+-- und Kopieren (⌘A, ⌘C)
+local function contents(f, s)
+	local function text(lines)
+		return f:static_text { title = table.concat(lines, '\n'), width_in_chars = 90, height_in_lines = #lines }
+	end
+	local items = { spacing = f:control_spacing(), text(s.head) }
+	if #s.details > 0 and #s.details <= MAX_DETAILS then
+		items[#items + 1] = text(s.details)
+	elseif #s.details > MAX_DETAILS then
+		items[#items + 1] = f:static_text { title = 'Änderungen je Foto (zum Kopieren: hineinklicken, ⌘A, ⌘C):' }
+		items[#items + 1] = f:edit_field {
+			value = table.concat(s.details, '\n'), width_in_chars = 90, height_in_lines = 12,
+		}
+	end
+	items[#items + 1] = text(s.foot)
+	return f:column(items)
 end
 
 local function apply(catalog, list, cfg)
@@ -182,12 +198,12 @@ LrFunctionContext.postAsyncTaskWithContext(TITLE, function(context)
 	progress:done()
 	if not list then return end
 
-	local text2, change, height = summary(list, cameras, skipped, cfg, origin)
+	local s, change = summary(list, cameras, skipped, cfg, origin)
 	local f = LrView.osFactory()
 	if change == 0 then
 		LrDialogs.presentModalDialog {
 			title = TITLE,
-			contents = f:static_text { title = text2, width_in_chars = 90, height_in_lines = height },
+			contents = contents(f, s),
 			cancelVerb = '< exclude >',
 			actionVerb = 'OK',
 		}
@@ -195,7 +211,7 @@ LrFunctionContext.postAsyncTaskWithContext(TITLE, function(context)
 	end
 	local result = LrDialogs.presentModalDialog {
 		title = TITLE,
-		contents = f:static_text { title = text2, width_in_chars = 90, height_in_lines = height },
+		contents = contents(f, s),
 		actionVerb = plural(change, 'Foto', 'Fotos') .. ' ändern',
 	}
 	if result ~= 'ok' then return end
