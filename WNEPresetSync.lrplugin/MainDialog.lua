@@ -71,20 +71,28 @@ local function section(f, title, box)
 	}
 end
 
--- Zeile mit Symbol, Name und Zustand; Zusatzzeile (Pfad, Fehler) nur bei Bedarf
-local function statusRow(f, key, label)
+-- Zeile mit Symbol, Name und Zustand. Die Zusatzzeile (Pfad, Fehler) kommt
+-- nur hinein, wenn sie beim Öffnen etwas enthält: Lightroom behält den Platz
+-- ausgeblendeter Elemente, das gab Lücken zwischen den Zeilen. Den Zusatz
+-- zeigt außerdem immer der Tooltip über dem Zustand.
+local function statusRow(f, key, label, withDetail)
+	local row = f:row {
+		spacing = f:label_spacing(),
+		f:picture { value = LrView.bind(key .. 'Icon') },
+		f:static_text { title = label, width = LrView.share 'labelCol' },
+		f:static_text {
+			title = LrView.bind(key .. 'Text'),
+			tooltip = LrView.bind(key .. 'Detail'),
+			fill_horizontal = 1,
+		},
+	}
+	if not withDetail then return row end
 	return f:column {
 		spacing = 2,
 		fill_horizontal = 1,
-		f:row {
-			spacing = f:label_spacing(),
-			f:picture { value = LrView.bind(key .. 'Icon') },
-			f:static_text { title = label, width = LrView.share 'labelCol' },
-			f:static_text { title = LrView.bind(key .. 'Text'), fill_horizontal = 1 },
-		},
+		row,
 		f:static_text {
 			title = LrView.bind(key .. 'Detail'),
-			visible = LrView.bind { key = key .. 'Detail', transform = function(v) return v ~= nil and v ~= '' end },
 			font = '<system/small>',
 			text_color = GRAY,
 			fill_horizontal = 1,
@@ -128,20 +136,6 @@ LrTasks.startAsyncTask(function()
 			return not nameComplete(props.firstName, props.lastName)
 		end
 
-		-- Anfangszustand: alles wird geprüft
-		local function waiting()
-			props.headIcon = icon('wait')
-			props.headText = 'Prüfe die Presets ...'
-			props.headSub = ' '
-			for i = 1, #items do
-				props['p' .. i .. 'Icon'] = icon('wait')
-				props['p' .. i .. 'Text'] = 'wird geprüft'
-				props['p' .. i .. 'Detail'] = ''
-			end
-			props.wranglerIcon, props.wranglerText = icon('wait'), 'wird geprüft'
-			props.bulkIcon, props.bulkText = icon('wait'), 'wird geprüft'
-		end
-
 		-- Ergebnis von Sync.run ins Fenster übertragen
 		local function show(out, applied)
 			local missing = nameMissing()
@@ -151,7 +145,7 @@ LrTasks.startAsyncTask(function()
 				local ic, text, detail = Report.row(r, missing)
 				props['p' .. i .. 'Icon'] = icon(ic)
 				props['p' .. i .. 'Text'] = text
-				props['p' .. i .. 'Detail'] = detail ~= '' and ('vorhanden: ' .. detail) or ''
+				props['p' .. i .. 'Detail'] = detail
 			end
 			props.wranglerIcon = icon(out.friedl.wrangler and 'ok' or 'warn')
 			props.wranglerText = out.friedl.wrangler and 'installiert' or 'fehlt, wird für das Datumsstichwort gebraucht'
@@ -216,16 +210,31 @@ LrTasks.startAsyncTask(function()
 				'Installieren', 'Abbrechen')
 			if answer ~= 'ok' then return end
 			props.busy = true
-			show(Sync.run(true, currentName(), pkg), true)
+			local out = Sync.run(true, currentName(), pkg)
+			show(out, true)
 			props.busy = false
+			-- Fehler ausführlich melden; nicht jede Zeile hat Platz für den Zusatz
+			local lines = {}
+			for _, r in ipairs(out.results) do
+				if r.state == 'error' or r.state == 'missing' then
+					local _, text, detail = Report.row(r, false)
+					lines[#lines + 1] = r.item.name .. ': ' .. text .. (detail ~= '' and (' – ' .. detail) or '')
+				end
+			end
+			if #lines > 0 then
+				LrDialogs.message('Nicht alles wurde installiert', table.concat(lines, '\n'), 'warning')
+			end
 		end
 
-		props.busy = true
 		props.pending = 0
 		props.pluginUpdate = plugin.newer and ('Neue Plugin-Version ' .. plugin.newer .. ' verfügbar (installiert: ' .. plugin.installed .. ')') or ''
 		props.pluginInstalled = false
 		props.sourceText = Report.source(pkg)
-		waiting()
+		-- erste Prüfung vor dem Aufbau (nur lokale Dateien, schnell), damit
+		-- feststeht, welche Zeilen eine Zusatzzeile brauchen
+		local first = Sync.run(false, currentName(), pkg)
+		show(first, false)
+		props.busy = false
 
 		-- Name geändert: kurz warten, bis fertig getippt ist, dann neu prüfen
 		local typing = 0
@@ -255,7 +264,7 @@ LrTasks.startAsyncTask(function()
 				}
 				lastKind = item.kind
 			end
-			presetBox[#presetBox + 1] = statusRow(f, 'p' .. i, item.name)
+			presetBox[#presetBox + 1] = statusRow(f, 'p' .. i, item.name, props['p' .. i .. 'Detail'] ~= '')
 		end
 
 		local layout = {
@@ -401,7 +410,6 @@ LrTasks.startAsyncTask(function()
 		end
 		local contents = f:column(layout)
 
-		LrTasks.startAsyncTask(function() check(false) end)
 		LrDialogs.presentModalDialog {
 			title = 'WNE Preset Sync',
 			contents = contents,

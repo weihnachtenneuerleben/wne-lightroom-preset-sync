@@ -35,7 +35,7 @@ function Report.row(r, nameMissing)
 		return 'wait', 'wartet auf deinen Namen', ''
 	end
 	local st = STATE[r.state] or { 'error', tostring(r.state) }
-	local detail = r.elsewhere or (r.error and tostring(r.error)) or ''
+	local detail = (r.elsewhere and ('vorhanden: ' .. r.elsewhere)) or (r.error and tostring(r.error)) or ''
 	return st[1], st[2], detail
 end
 

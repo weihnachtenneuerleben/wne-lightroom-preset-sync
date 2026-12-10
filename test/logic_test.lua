@@ -31,7 +31,7 @@ eq(L.fileName('Jürgen', 'Müller-Weiß'), 'JuergenMueller-Weiss', 'Umlaute')
 local social = read('WNEPresetSync.lrplugin/presets/export/WNE Social Media.lrtemplate')
 eq(L.nameFromPreset(social), 'VornameNachname', 'Platzhalter im Preset')
 eq(L.nameFromPreset(L.personalize(social, 'AnnaBeispiel')), 'AnnaBeispiel', 'Personalisieren')
-eq(L.versionOfInfo(read('WNEPresetSync.lrplugin/Info.lua')), '0.7.1', 'Version aus Info.lua')
+eq(L.versionOfInfo(read('WNEPresetSync.lrplugin/Info.lua')), '0.7.2', 'Version aus Info.lua')
 local R = require 'Report'
 local function out(states)
 	local res = {}
@@ -49,7 +49,9 @@ eq(select(2, R.headline(out({ 'move', 'move' }), false, false)), '2 Presets fehl
 local icon, text, detail = R.row({ item = { kind = 'develop' }, state = 'move', elsewhere = '/alt/WNE farbe.xmp' }, false)
 eq(icon, 'warn', 'move: Symbol')
 eq(text:find('verschoben') ~= nil, true, 'move: Text')
-eq(detail, '/alt/WNE farbe.xmp', 'move: Pfad als Zusatzzeile')
+eq(detail, 'vorhanden: /alt/WNE farbe.xmp', 'move: Pfad als Zusatzzeile')
+eq(select(3, R.row({ item = { kind = 'develop' }, state = 'error', error = 'kein Zugriff' }, false)), 'kein Zugriff', 'Fehler ohne vorhanden:')
+eq(select(3, R.row({ item = { kind = 'develop' }, state = 'current' }, false)), '', 'kein Zusatz bei aktuell')
 eq((R.row({ item = { kind = 'develop' }, state = 'moved' }, false)), 'ok', 'moved: ok')
 eq(R.pending(out({ 'moved', 'installed' })), 0, 'nach dem Installieren nichts offen')
 -- Paket
