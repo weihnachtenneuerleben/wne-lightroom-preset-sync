@@ -7,73 +7,78 @@ local function eq(a, b, what)
 	n = n + 1
 	if a ~= b then error(what .. ': erwartet ' .. tostring(b) .. ', bekommen ' .. tostring(a), 2) end
 end
+local function fails(text, part, what)
+	local c, e = R.parse(text)
+	eq(c, nil, what)
+	eq(e:find(part, 1, true) ~= nil, true, what .. ' (' .. tostring(e) .. ')')
+end
 
 local text = [[
-# Kommentar
-Kamera | ISO von-bis | Luminanz von-bis | je +1 EV | je +10 Tiefen | höchstens | Farbe
-]]
-eq(R.parse(text), nil, 'Kopfzeile ist keine Regel')
-
-text = [[
-# Kamera | ISO von-bis | Luminanz von-bis | je +1 EV | je +10 Tiefen | höchstens | Farbe
-Standard    | 1600-3200 | 0-40 | +10 | +10% | 50 | 25 | nein
-Olympus     |  800-1600 | 0-40 | +10 | +10% | 50 | 25 | nein
-Nikon Z 6_2 | 1600-3200 | 0-30 | +5  | 0%   | 40 | - | nein
-Stichwort   | auto-iso-update
+# Kamera | Art | ISO von-bis | Wert von-bis | je +1 EV | je +10 Tiefen | höchstens | nur bei Standard
+Standard   | Luminanz | 1600-16000 | 0-30 | +10 | +10% | 50 | ja
+Nikon Z6_3 | Luminanz | 1600-6400  | 0-50 | +10 | +0   | 50 | nein
+Nikon Z6_3 | Farbe    | 1600-6400  | 0-50 | +10 | +10  | 50 | nein
+Olympus    | Luminanz |  800-1600  | 0-40 | +10 | +10% | 50 | nein
+Stichwort  | auto-iso-update
 ]]
 local cfg, err = R.parse(text)
 eq(err, nil, 'gültige Datei')
-eq(#cfg.rules, 3, 'drei Regeln')
+eq(#cfg.rules, 4, 'vier Regeln')
 eq(cfg.keyword, 'auto-iso-update', 'Stichwort')
-eq(cfg.rules[3].color, nil, 'Farbe - bleibt unverändert')
-eq(cfg.rules[2].isoLow, 800, 'ISO von')
+eq(cfg.rules[1].shadowPct, true, 'Tiefen in Prozent')
+eq(cfg.rules[3].shadowPct, false, 'Tiefen in Punkten')
+eq(cfg.rules[3].art, 'farbe', 'Art Farbe')
+eq(cfg.rules[1].onlyDefault, true, 'nur bei Standard')
 
 -- Fehler mit Zeilennummer
-local _, e = R.parse('Standard | 3200-1600 | 0-40 | +10 | +10% | 50 | 25 | nein')
-eq(e:find('Zeile 1', 1, true) ~= nil, true, 'ISO verkehrt herum')
-_, e = R.parse('Standard | 1600-3200 | 0-140 | +10 | +10% | 50 | 25 | nein')
-eq(e:find('Luminanz', 1, true) ~= nil, true, 'Luminanz über 100')
-_, e = R.parse('Standard | 1600-3200 | 0-40 | +10 | +10% | 50 | 25')
-eq(e:find('8 Felder', 1, true) ~= nil, true, 'zu wenig Felder')
-_, e = R.parse('Standard | 1600-3200 | 0-40 | +10 | +10% | 50 | 25 | nein\nstandard | 100-200 | 0-1 | 0 | 0 | 1 | 1 | nein')
-eq(e:find('doppelt', 1, true) ~= nil, true, 'doppelte Kamera')
-_, e = R.parse('Stichwort | a;b')
-eq(e:find('Stichwort', 1, true) ~= nil, true, 'Stichwort mit Sonderzeichen')
+fails('Kamera | Art | ISO von-bis | Wert von-bis | je +1 EV | je +10 Tiefen | höchstens | nur bei Standard', 'Art muss', 'Kopfzeile ohne # ist keine Regel')
+fails('Standard | Luminanz | 3200-1600 | 0-40 | +10 | +10% | 50 | ja', 'Zeile 1: ISO', 'ISO verkehrt herum')
+fails('Standard | Luminanz | 1600-3200 | 0-140 | +10 | +10% | 50 | ja', 'Wert von-bis', 'Wert über 100')
+fails('Standard | Luminanz | 1600-3200 | 0-40 | +10 | 50 | ja', '8 Felder', 'zu wenig Felder')
+fails('Standard | Schärfe | 1600-3200 | 0-40 | +10 | +10% | 50 | ja', 'Luminanz oder Farbe', 'unbekannte Art')
+fails('Standard | Luminanz | 1600-3200 | 0-40 | +10 | 10 pt | 50 | ja', 'Tiefen', 'Tiefen mit Einheit pt')
+fails('Standard | Luminanz | 1600-3200 | 0-40 | +10 | +10% | 50 | vielleicht', 'ja oder nein', 'nur bei Standard ungültig')
+fails('Standard | Luminanz | 1600-3200 | 0-40 | +10 | +10% | 50 | ja\nstandard | luminanz | 100-200 | 0-1 | 0 | 0 | 1 | nein', 'Zeile 2: standard / Luminanz steht doppelt', 'doppelt')
+eq(R.parse('Standard | Luminanz | 1600-3200 | 0-40 | +10 | +10% | 50 | ja\nStandard | Farbe | 1600-3200 | 0-40 | +10 | +10% | 50 | ja') ~= nil, true, 'Luminanz und Farbe je Kamera')
+fails('Stichwort | a;b', 'Stichwort', 'Stichwort mit Sonderzeichen')
 eq(select(2, R.parse('')), 'iso-regeln.txt enthält keine Regel', 'leere Datei')
 eq(select(2, R.parse(nil)), 'iso-regeln.txt fehlt', 'keine Datei')
 
--- Zuordnung: Modell vor Hersteller vor Standard
-local r, how = R.match(cfg.rules, 'NIKON CORPORATION', 'NIKON Z 6_2')
-eq(r.name, 'Nikon Z 6_2', 'Modell')
+-- Zuordnung je Art: Modell vor Hersteller vor Standard
+local r, how = R.match(cfg.rules, 'Nikon', 'NIKON Z6_3', 'luminanz')
+eq(r.name, 'Nikon Z6_3', 'Modell')
 eq(how, 'Modell', 'wie genau')
-r, how = R.match(cfg.rules, 'OLYMPUS CORPORATION', 'E-M1MarkIII')
-eq(r.name, 'Olympus', 'Hersteller als erstes Wort')
-r = R.match(cfg.rules, 'OM Digital Solutions', 'OM-1')
-eq(r.name, 'Olympus', 'OM System zählt als Olympus')
-r = R.match(cfg.rules, 'OLYMPUS', 'E-M10')
-eq(r.name, 'Olympus', 'Hersteller genau')
-r, how = R.match(cfg.rules, 'Canon', 'Canon EOS R6')
-eq(r.name, 'Standard', 'unbekannte Kamera nimmt Standard')
+eq(R.match(cfg.rules, 'Nikon', 'NIKON Z6_3', 'farbe').name, 'Nikon Z6_3', 'Farbe Modell')
+r, how = R.match(cfg.rules, 'NIKON CORPORATION', 'NIKON Z 6_2', 'luminanz')
+eq(r.name, 'Standard', 'andere Nikon nimmt Standard')
 eq(how, 'Standard', 'wie genau: Standard')
-local sonyRules = R.parse('Sony ILCE-7M3 | 100-200 | 0-1 | 0 | 0 | 1 | 1 | nein')
-eq(R.match(sonyRules.rules, 'SONY', 'ILCE-7M3').name, 'Sony ILCE-7M3', 'Hersteller plus Modell')
-eq(R.match(sonyRules.rules, 'SONY', 'ILCE-7M4'), nil, 'ohne Standard keine Regel')
-eq(R.match(cfg.rules, 'OLYMPUSX', 'A'), R.match(cfg.rules, 'X', 'A'), 'kein Teilwort-Treffer')
+eq(R.match(cfg.rules, 'NIKON CORPORATION', 'NIKON Z 6_2', 'farbe'), nil, 'keine Farb-Regel: Farbe bleibt')
+eq(R.match(cfg.rules, 'OLYMPUS CORPORATION', 'E-M1MarkIII', 'luminanz').name, 'Olympus', 'Hersteller als erstes Wort')
+eq(R.match(cfg.rules, 'OM Digital Solutions', 'OM-1', 'luminanz').name, 'Olympus', 'OM System zählt als Olympus')
+eq(R.match(cfg.rules, 'OLYMPUSX', 'A', 'luminanz').name, 'Standard', 'kein Teilwort-Treffer')
+local sony = R.parse('Sony ILCE-7M3 | Luminanz | 100-200 | 0-1 | 0 | 0 | 1 | nein')
+eq(R.match(sony.rules, 'SONY', 'ILCE-7M3', 'luminanz').name, 'Sony ILCE-7M3', 'Hersteller plus Modell')
+eq(R.match(sony.rules, 'SONY', 'ILCE-7M4', 'luminanz'), nil, 'ohne Standard keine Regel')
 
--- Werte wie im Bulk-Develop-Beispiel (Nikon, 1600-3200 -> 0-40, +10/EV, +10%/+10 Tiefen, max 50)
+-- Werte Canon-Standard (1600-16000 -> 0-30, +10/EV, +10 %/+10 Tiefen, max 50)
 local std = cfg.rules[1]
-eq(R.luminance(std, 400, 0, 0), 0, 'unter dem Bereich')
-eq(R.luminance(std, 1600, 0, 0), 0, 'untere Grenze')
-eq(R.luminance(std, 3200, 0, 0), 40, 'obere Grenze')
-eq(R.luminance(std, 6400, 0, 0), 40, 'über dem Bereich')
-eq(R.luminance(std, 2263, 0, 0), 20, 'logarithmische Mitte')
-eq(R.luminance(std, 2000, 0, 0), 13, 'ISO 2000')
-eq(R.luminance(std, 3200, 1, 0), 50, '+1 EV')
-eq(R.luminance(std, 1600, 1.5, 0), 15, '+1,5 EV')
-eq(R.luminance(std, 1600, -1, 0), 0, 'abgesenkte Belichtung zählt nicht')
-eq(R.luminance(std, 2263, 0, 20), 24, '+20 Tiefen: +20 %')
-eq(R.luminance(std, 2263, 0, -30), 20, 'abgesenkte Tiefen zählen nicht')
-eq(R.luminance(std, 3200, 2, 50), 50, 'Obergrenze')
+eq(R.value(std, 800, 0, 0), 0, 'unter dem Bereich')
+eq(R.value(std, 3200, 0, 0), 9, 'ISO 3200')
+eq(R.value(std, 5060, 0, 0), 15, 'logarithmische Mitte')
+eq(R.value(std, 6400, 0, 0), 18, 'ISO 6400')
+eq(R.value(std, 25600, 0, 0), 30, 'über dem Bereich')
+eq(R.value(std, 6400, 0.5, 30), 30, 'Beispiel: 18 + 5 = 23, +30 % = 29,9')
+eq(R.value(std, 1600, -1, -30), 0, 'Absenken zählt nicht')
+eq(R.value(std, 16000, 3, 50), 50, 'Obergrenze')
+
+-- Werte Nikon Z6_3 (1600-6400 -> 0-50; Farbe +10 Punkte je +10 Tiefen)
+local zl, zf = cfg.rules[2], cfg.rules[3]
+eq(R.value(zl, 3200, 0, 0), 25, 'Z6_3 Luminanz ISO 3200')
+eq(R.value(zl, 4500, 0, 0), 37, 'Z6_3 Luminanz ISO 4500')
+eq(R.value(zl, 3200, 0, 40), 25, 'Z6_3 Tiefen +0')
+eq(R.value(zf, 3200, 0, 20), 45, 'Z6_3 Farbe 25 + 2 x 10 Punkte')
+eq(R.value(zf, 3200, 1, 20), 50, 'Z6_3 Farbe mit Obergrenze')
+eq(R.value(zf, 720, 0, 0), 0, 'Z6_3 Farbe unter dem Bereich: Startwert 0')
 
 -- Fotos
 eq(R.isRaw('RAW', '/a/b.NEF'), true, 'NEF')
@@ -82,38 +87,40 @@ eq(R.isRaw('DNG', '/a/b-HDR.dng'), false, 'HDR-DNG')
 eq(R.isRaw('DNG', '/a/b-HDR-2.dng'), false, 'HDR-DNG mit Nummer')
 eq(R.isRaw('DNG', '/a/b-Pano.dng'), false, 'Pano-DNG')
 eq(R.isRaw('JPG', '/a/b.jpg'), false, 'JPEG')
-
-local base = { fileFormat = 'RAW', path = '/a.NEF', make = 'NIKON CORPORATION', model = 'NIKON Z 7', iso = 3200, lum = 0, color = 25, exposure = 0, shadows = 0 }
-local p = R.plan(cfg.rules, base)
-eq(p.state, 'change', 'Luminanz 0 -> 40')
-eq(p.lum, 40, 'Zielwert')
-eq(p.color, nil, 'Farbe stimmt schon, bleibt')
-base.lum = 40
-eq(R.plan(cfg.rules, base).state, 'same', 'schon richtig')
-base.color = 10
-eq(R.plan(cfg.rules, base).state, 'change', 'Farbe weicht ab')
 eq(R.plan(cfg.rules, { fileFormat = 'JPG', iso = 3200 }).reason, 'kein Raw', 'JPEG übersprungen')
 eq(R.plan(cfg.rules, { fileFormat = 'RAW', path = '/a.NEF' }).reason, 'keine ISO', 'ohne ISO')
-local z = R.plan(cfg.rules, { fileFormat = 'RAW', path = '/a.NEF', make = 'NIKON CORPORATION', model = 'NIKON Z 6_2', iso = 3200, lum = 30, color = 5 })
-eq(z.state, 'same', 'Farbe - wird nicht verglichen')
-eq(z.color, nil, 'Farbe bleibt')
+eq(R.plan(sony.rules, { fileFormat = 'RAW', path = '/a.ARW', make = 'SONY', model = 'X', iso = 100 }).reason, 'keine Regel', 'ohne Regel')
 
--- nur bei 0 (Werte wie Bulk Develop fuer die Canon EOS 5D Mark IV)
-local canon = R.parse('Standard | 1600-16000 | 0-30 | +10 | +10% | 50 | - | ja').rules
-eq(canon[1].onlyDefault, true, 'nur bei 0 gelesen')
-eq(select(2, R.parse('Standard | 1600-16000 | 0-30 | +10 | +10% | 50 | - | vielleicht')):find('ja oder nein', 1, true) ~= nil, true, 'nur bei 0 ungueltig')
+-- Canon-Standard: nur bei 0, Farbe bleibt
 local c = { fileFormat = 'RAW', path = '/a.CR2', make = 'Canon', model = 'Canon EOS 5D Mark IV', iso = 16000, lum = 0, color = 25 }
-eq(R.plan(canon, c).lum, 30, 'ISO 16000 -> 30')
-eq(R.plan(canon, c).color, nil, 'Farbe wird nicht angefasst')
-c.iso = 5060
-eq(R.plan(canon, c).lum, 15, 'logarithmische Mitte -> 15')
+local p = R.plan(cfg.rules, c)
+eq(p.state, 'change', 'Canon ändern')
+eq(p.lum, 30, 'ISO 16000 -> 30')
+eq(p.color, nil, 'Farbe ohne Regel bleibt')
+eq(p.used.luminanz.rule.name, 'Standard', 'benutzte Regel')
+eq(p.used.farbe, nil, 'keine Farb-Regel benutzt')
 c.lum = 12
-eq(R.plan(canon, c).state, 'same', 'von Hand gesetzt bleibt')
+eq(R.plan(cfg.rules, c).state, 'same', 'von Hand gesetzt bleibt')
 c.lum = nil
-eq(R.plan(canon, c).lum, 15, 'fehlender Wert zaehlt als 0')
+eq(R.plan(cfg.rules, c).lum, 30, 'fehlender Wert zählt als Standard')
 c.iso, c.lum = 800, 0
-eq(R.plan(canon, c).state, 'same', 'unter dem Bereich bleibt 0')
-c.iso, c.exposure = 1600, 1
-eq(R.plan(canon, c).lum, 10, '+1 EV bei ISO 1600')
+eq(R.plan(cfg.rules, c).state, 'same', 'unter dem Bereich bleibt 0')
+
+-- Nikon Z6_3: immer setzen, auch Farbe
+local z = { fileFormat = 'RAW', path = '/a.NEF', make = 'Nikon', model = 'NIKON Z6_3', iso = 3200, lum = 12, color = 25 }
+p = R.plan(cfg.rules, z)
+eq(p.lum, 25, 'Z6_3 überschreibt von Hand gesetzte Luminanz')
+eq(p.color, nil, 'Z6_3 Farbe stimmt schon')
+z.iso = 720
+p = R.plan(cfg.rules, z)
+eq(p.lum, 0, 'Z6_3 ISO 720 Luminanz 0')
+eq(p.color, 0, 'Z6_3 ISO 720 Farbe 0')
+z.lum, z.color = 0, 0
+eq(R.plan(cfg.rules, z).state, 'same', 'Z6_3 zweiter Lauf ändert nichts')
+
+-- Farbe nur bei Standard 25
+local fc = R.parse('Standard | Farbe | 1600-3200 | 25-40 | 0 | 0 | 50 | ja').rules
+eq(R.plan(fc, { fileFormat = 'RAW', path = '/a', iso = 3200, color = 25 }).color, 40, 'Farbe auf Standard wird gesetzt')
+eq(R.plan(fc, { fileFormat = 'RAW', path = '/a', iso = 3200, color = 10 }).state, 'same', 'Farbe von Hand bleibt')
 
 print('OK, ' .. n .. ' Tests')

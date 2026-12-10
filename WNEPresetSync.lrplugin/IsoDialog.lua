@@ -19,6 +19,20 @@ local MAX_CAMERAS = 12
 
 local function plural(n, one, many) return n .. ' ' .. (n == 1 and one or many) end
 
+-- welche Regeln greifen, z. B. Luminanz „Nikon Z6_3“ (Modell), Farbe unverändert
+local function rulesText(used)
+	local parts = {}
+	for _, a in ipairs(IsoRules.ARTS) do
+		local u = used[a.key]
+		if u then
+			parts[#parts + 1] = a.name .. ' „' .. u.rule.name .. '“' .. (u.how == 'Standard' and '' or ' (' .. u.how .. ')')
+		else
+			parts[#parts + 1] = a.name .. ' unverändert'
+		end
+	end
+	return table.concat(parts, ', ')
+end
+
 -- Fotos prüfen; gibt Liste { photo, plan } und Kamera-Übersicht zurück
 local function inspect(catalog, photos, rules, progress)
 	local raw = catalog:batchGetRawMetadata(photos, { 'isoSpeedRating', 'fileFormat', 'path' })
@@ -41,7 +55,7 @@ local function inspect(catalog, photos, rules, progress)
 			local key = (f.cameraMake or '?') .. ' / ' .. (f.cameraModel or '?')
 			local c = cameras[key]
 			if not c then
-				c = { name = key, rule = p.rule.name, how = p.how, count = 0, change = 0 }
+				c = { name = key, rules = rulesText(p.used), count = 0, change = 0 }
 				cameras[key] = c
 				order[#order + 1] = c
 			end
@@ -80,7 +94,7 @@ local function summary(list, cameras, skipped, cfg, origin)
 			break
 		end
 		lines[#lines + 1] = c.name .. ': ' .. plural(c.count, 'Foto', 'Fotos') .. ', ' .. c.change
-			.. ' ändern, Regel „' .. c.rule .. '“' .. (c.how == 'Standard' and '' or ' (' .. c.how .. ')')
+			.. ' ändern – ' .. c.rules
 	end
 	lines[#lines + 1] = ''
 	lines[#lines + 1] = 'Regeln: ' .. origin .. '.'
