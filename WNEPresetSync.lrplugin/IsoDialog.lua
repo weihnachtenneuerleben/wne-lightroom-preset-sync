@@ -7,6 +7,7 @@ von Jeffrey Friedl. Zeigt vorher, was sich ändert; ein Rückgängig-Schritt.
 ------------------------------------------------------------------------------]]
 
 local LrApplication = import 'LrApplication'
+local LrColor = import 'LrColor'
 local LrDialogs = import 'LrDialogs'
 local LrFunctionContext = import 'LrFunctionContext'
 local LrView = import 'LrView'
@@ -15,10 +16,13 @@ local IsoRules = require 'IsoRules'
 local Source = require 'Source'
 
 local TITLE = 'WNE Rauschreduzierung nach ISO'
-local MAX_CAMERAS = 12
-local MAX_DETAILS = 10
+local MAX_ROWS = 300
+local GRAY = LrColor(0.55, 0.55, 0.55)
 
--- Zahl mit Komma, ohne überflüssige Nullen (0,7 / 1 / -0,35)
+local function icon(name) return _PLUGIN:resourceId('status-' .. name .. '.png') end
+local function plural(n, one, many) return n .. ' ' .. (n == 1 and one or many) end
+
+-- Zahl mit Komma, ohne überflüssige Nullen (+0,7 / 0 / -35)
 local function num(v)
 	v = tonumber(v) or 0
 	local s = string.format('%.2f', v):gsub('0+$', ''):gsub('%.$', '')
@@ -26,30 +30,23 @@ local function num(v)
 	return (s:gsub('%.', ','))
 end
 
--- eine Zeile je geändertem Foto: Name, Ausgangslage, alt -> neu
-local function detail(e)
-	local d = e.info
-	local parts = {}
-	if e.plan.lum then parts[#parts + 1] = 'Luminanz ' .. (tonumber(d.lum) or 0) .. ' → ' .. e.plan.lum end
-	if e.plan.color then parts[#parts + 1] = 'Farbe ' .. (tonumber(d.color) or 25) .. ' → ' .. e.plan.color end
-	return d.name .. ' (ISO ' .. tostring(d.iso) .. ', Belichtung ' .. num(d.exposure) .. ', Tiefen ' .. num(d.shadows) .. '): '
-		.. table.concat(parts, ', ')
+-- Kameraname ohne doppelten Hersteller: "NIKON Z6_3" statt "Nikon / NIKON Z6_3"
+local function cameraName(make, model)
+	make, model = make or '', model or ''
+	local first = IsoRules.norm(make):match('^(%S+)') or ''
+	if model ~= '' and first ~= '' and IsoRules.norm(model):sub(1, #first) == first then return model end
+	if make == '' then return model ~= '' and model or 'Unbekannte Kamera' end
+	return make .. ' ' .. model
 end
 
-local function plural(n, one, many) return n .. ' ' .. (n == 1 and one or many) end
-
--- welche Regeln greifen, z. B. Luminanz „Nikon Z6_3“ (Modell), Farbe unverändert
+-- welche Regeln greifen, z. B. Luminanz: Nikon Z6_3 (Modell) · Farbe: unverändert
 local function rulesText(used)
 	local parts = {}
 	for _, a in ipairs(IsoRules.ARTS) do
 		local u = used[a.key]
-		if u then
-			parts[#parts + 1] = a.name .. ' „' .. u.rule.name .. '“' .. (u.how == 'Standard' and '' or ' (' .. u.how .. ')')
-		else
-			parts[#parts + 1] = a.name .. ' unverändert'
-		end
+		parts[#parts + 1] = a.name .. ': ' .. (u and (u.rule.name .. (u.how == 'Standard' and '' or ' (' .. u.how .. ')')) or 'unverändert')
 	end
-	return table.concat(parts, ', ')
+	return table.concat(parts, '  ·  ')
 end
 
 -- Fotos prüfen; gibt Liste { photo, plan } und Kamera-Übersicht zurück
@@ -76,7 +73,7 @@ local function inspect(catalog, photos, rules, progress)
 		if p.state == 'skip' then
 			skipped[p.reason] = (skipped[p.reason] or 0) + 1
 		else
-			local key = (f.cameraMake or '?') .. ' / ' .. (f.cameraModel or '?')
+			local key = cameraName(f.cameraMake, f.cameraModel)
 			local c = cameras[key]
 			if not c then
 				c = { name = key, rules = rulesText(p.used), count = 0, change = 0 }
@@ -92,62 +89,147 @@ local function inspect(catalog, photos, rules, progress)
 	return list, order, skipped
 end
 
-local function summary(list, cameras, skipped, cfg, origin)
-	local change, same, skip = 0, 0, 0
-	for _, e in ipairs(list) do
-		if e.plan.state == 'change' then change = change + 1
-		elseif e.plan.state == 'same' then same = same + 1
-		else skip = skip + 1 end
-	end
-	local parts = { change .. (change == 1 and ' wird' or ' werden') .. ' geändert' }
-	if same > 0 then parts[#parts + 1] = same .. (same == 1 and ' bleibt' or ' bleiben') .. ' unverändert' end
-	if skip > 0 then parts[#parts + 1] = skip .. ' übersprungen' end
-	local lines = {
-		plural(#list, 'Foto', 'Fotos') .. ' ausgewählt: ' .. table.concat(parts, ', ') .. '.',
-	}
-	if skip > 0 then
-		local why = {}
-		for reason, n in pairs(skipped) do why[#why + 1] = reason .. ': ' .. n end
-		table.sort(why)
-		lines[#lines + 1] = 'Übersprungen (' .. table.concat(why, ', ') .. ')'
-	end
-	lines[#lines + 1] = ''
-	for i, c in ipairs(cameras) do
-		if i > MAX_CAMERAS then
-			lines[#lines + 1] = '… und ' .. (#cameras - MAX_CAMERAS) .. ' weitere Kameras'
-			break
-		end
-		lines[#lines + 1] = c.name .. ': ' .. plural(c.count, 'Foto', 'Fotos') .. ', ' .. c.change
-			.. ' ändern – ' .. c.rules
-	end
-	local details = {}
-	for _, e in ipairs(list) do
-		if e.plan.state == 'change' then details[#details + 1] = detail(e) end
-	end
-	local foot = { 'Regeln: ' .. origin .. '.' }
-	if cfg.keyword then
-		foot[#foot + 1] = 'Geänderte Fotos bekommen das Stichwort „' .. cfg.keyword .. '“.'
-	end
-	foot[#foot + 1] = 'Rückgängig in einem Schritt mit Bearbeiten > Rückgängig.'
-	return { head = lines, details = details, foot = foot }, change
+-- Zahlen fürs Fenster
+local function count(list, skipped)
+	local c = { change = 0, same = 0, skip = 0, total = #list }
+	for _, e in ipairs(list) do c[e.plan.state] = c[e.plan.state] + 1 end
+	local why = {}
+	for reason, n in pairs(skipped) do why[#why + 1] = n .. ' ' .. reason end
+	table.sort(why)
+	c.why = table.concat(why, ', ')
+	return c
 end
 
--- Fensterinhalt: wenige Änderungen direkt, viele in einem Feld zum Scrollen
--- und Kopieren (⌘A, ⌘C)
-local function contents(f, s)
-	local function text(lines)
-		return f:static_text { title = table.concat(lines, '\n'), width_in_chars = 90, height_in_lines = #lines }
-	end
-	local items = { spacing = f:control_spacing(), text(s.head) }
-	if #s.details > 0 and #s.details <= MAX_DETAILS then
-		items[#items + 1] = text(s.details)
-	elseif #s.details > MAX_DETAILS then
-		items[#items + 1] = f:static_text { title = 'Änderungen je Foto (zum Kopieren: hineinklicken, ⌘A, ⌘C):' }
-		items[#items + 1] = f:edit_field {
-			value = table.concat(s.details, '\n'), width_in_chars = 90, height_in_lines = 12,
+local function section(f, title, items)
+	items.spacing = items.spacing or f:label_spacing()
+	items.fill_horizontal = 1
+	return f:column {
+		spacing = f:label_spacing(),
+		fill_horizontal = 1,
+		f:static_text { title = title, font = { name = '<system/bold>', size = 13 } },
+		f:group_box(items),
+	}
+end
+
+-- Wert "alt → neu" oder "–", wenn er bleibt
+local function change(old, new, default)
+	if new == nil then return '–' end
+	return (tonumber(old) or default) .. ' → ' .. new
+end
+
+-- Spalten der Änderungsliste: Titel, Breite in Zeichen, rechtsbündig
+local COLUMNS = {
+	{ 'Datei', 24 }, { 'ISO', 7, true }, { 'Belichtung', 9, true }, { 'Tiefen', 7, true },
+	{ 'Luminanz', 10, true }, { 'Farbe', 10, true },
+}
+
+local function tableRow(f, values, opts)
+	local row = { spacing = f:control_spacing() }
+	for i, col in ipairs(COLUMNS) do
+		row[#row + 1] = f:static_text {
+			title = values[i],
+			width = LrView.share('isoCol' .. i),
+			width_in_chars = col[2],
+			alignment = col[3] and 'right' or 'left',
+			font = opts.font,
+			text_color = opts.color,
+			truncation = 'middle',
 		}
 	end
-	items[#items + 1] = text(s.foot)
+	return f:row(row)
+end
+
+local function contents(f, list, cameras, c, cfg, origin)
+	-- Kopf
+	local headIcon, headText
+	if c.change > 0 then
+		headIcon, headText = 'warn', plural(c.change, 'Foto wird', 'Fotos werden') .. ' angepasst'
+	elseif c.same > 0 then
+		headIcon, headText = 'ok', (c.same == 1 and 'Das Foto passt' or 'Alle passenden Fotos stimmen') .. ' schon'
+	else
+		headIcon, headText = 'error', 'Keines der Fotos lässt sich anpassen'
+	end
+	local sub = { plural(c.total, 'Foto', 'Fotos') .. ' ausgewählt' }
+	if c.change > 0 and c.same > 0 then sub[#sub + 1] = c.same .. ' unverändert' end
+	if c.skip > 0 then sub[#sub + 1] = c.skip .. ' übersprungen (' .. c.why .. ')' end
+
+	local items = {
+		spacing = f:control_spacing() * 2,
+		f:row {
+			spacing = f:control_spacing() * 2,
+			f:picture { value = _PLUGIN:resourceId('icon.png') },
+			f:column {
+				spacing = f:label_spacing(),
+				fill_horizontal = 1,
+				f:static_text { title = 'Rauschreduzierung nach ISO', font = { name = '<system/bold>', size = 17 } },
+				f:row {
+					spacing = f:label_spacing(),
+					f:picture { value = icon(headIcon) },
+					f:static_text { title = headText, font = '<system/bold>', fill_horizontal = 1 },
+				},
+				f:static_text { title = table.concat(sub, '  ·  '), font = '<system/small>', text_color = GRAY, fill_horizontal = 1 },
+			},
+		},
+	}
+
+	-- Kameras mit ihren Regeln
+	if #cameras > 0 then
+		local box = {}
+		for _, cam in ipairs(cameras) do
+			box[#box + 1] = f:column {
+				spacing = 0,
+				f:row {
+					spacing = f:label_spacing(),
+					f:picture { value = icon(cam.change > 0 and 'warn' or 'ok') },
+					f:static_text { title = cam.name, font = '<system/bold>', width = LrView.share 'camName' },
+					f:static_text {
+						title = plural(cam.count, 'Foto', 'Fotos') .. (cam.change > 0 and ('  ·  ' .. cam.change .. ' anpassen') or '  ·  passen'),
+						fill_horizontal = 1,
+					},
+				},
+				f:static_text { title = cam.rules, font = '<system/small>', text_color = GRAY, fill_horizontal = 1 },
+			}
+		end
+		items[#items + 1] = section(f, plural(#cameras, 'Kamera', 'Kameras'), box)
+	end
+
+	-- Änderungen je Foto als Tabelle
+	if c.change > 0 then
+		local rows = { spacing = f:label_spacing() }
+		local shown = 0
+		for _, e in ipairs(list) do
+			if e.plan.state == 'change' then
+				shown = shown + 1
+				if shown > MAX_ROWS then break end
+				local d = e.info
+				rows[#rows + 1] = tableRow(f, {
+					d.name, tostring(d.iso or '?'), num(d.exposure), num(d.shadows),
+					change(d.lum, e.plan.lum, 0), change(d.color, e.plan.color, 25),
+				}, {})
+			end
+		end
+		if c.change > MAX_ROWS then
+			rows[#rows + 1] = f:static_text { title = '… und ' .. (c.change - MAX_ROWS) .. ' weitere', text_color = GRAY }
+		end
+		local header = {}
+		for i, col in ipairs(COLUMNS) do header[i] = col[1] end
+		local tableBody = f:column(rows)
+		local body = c.change > 10
+			and f:scrolled_view { width = 640, height = 230, horizontal_scroller = false, tableBody }
+			or tableBody
+		items[#items + 1] = section(f, 'Änderungen', {
+			tableRow(f, header, { font = '<system/small/bold>', color = GRAY }),
+			f:separator { fill_horizontal = 1 },
+			body,
+		})
+	end
+
+	-- Fuß
+	local foot = { 'Regeln: ' .. origin }
+	if cfg.keyword then foot[#foot + 1] = 'Stichwort „' .. cfg.keyword .. '“ für angepasste Fotos' end
+	if c.change > 0 then foot[#foot + 1] = 'rückgängig mit Bearbeiten > Rückgängig' end
+	items[#items + 1] = f:separator { fill_horizontal = 1 }
+	items[#items + 1] = f:static_text { title = table.concat(foot, '  ·  '), font = '<system/small>', text_color = GRAY, fill_horizontal = 1 }
 	return f:column(items)
 end
 
@@ -198,12 +280,12 @@ LrFunctionContext.postAsyncTaskWithContext(TITLE, function(context)
 	progress:done()
 	if not list then return end
 
-	local s, change = summary(list, cameras, skipped, cfg, origin)
+	local c = count(list, skipped)
 	local f = LrView.osFactory()
-	if change == 0 then
+	if c.change == 0 then
 		LrDialogs.presentModalDialog {
 			title = TITLE,
-			contents = contents(f, s),
+			contents = contents(f, list, cameras, c, cfg, origin),
 			cancelVerb = '< exclude >',
 			actionVerb = 'OK',
 		}
@@ -211,8 +293,8 @@ LrFunctionContext.postAsyncTaskWithContext(TITLE, function(context)
 	end
 	local result = LrDialogs.presentModalDialog {
 		title = TITLE,
-		contents = contents(f, s),
-		actionVerb = plural(change, 'Foto', 'Fotos') .. ' ändern',
+		contents = contents(f, list, cameras, c, cfg, origin),
+		actionVerb = plural(c.change, 'Foto', 'Fotos') .. ' anpassen',
 	}
 	if result ~= 'ok' then return end
 	local done = apply(catalog, list, cfg)
