@@ -1,0 +1,32 @@
+# Rauschreduzierung nach ISO für WNE Preset Sync
+# (Zusatzmoduloptionen > WNE Rauschreduzierung nach ISO, ersetzt Bulk Develop).
+# Gilt nur für Raw-Fotos (keine HDR-/Pano-DNGs).
+#
+# Eine Zeile je Kamera und Art (Luminanz oder Farbe), Felder mit | getrennt:
+#   Kamera | Art | ISO von-bis | Wert von-bis | je +1 EV | je +10 Tiefen | höchstens | nur bei Standard
+#
+# Kamera:     Standard, ein Hersteller (Canon, Nikon, Sony, Fujifilm, Olympus …)
+#             oder ein Modell (z. B. Nikon Z6_3). Olympus gilt auch für OM System.
+#             Für jede Art gilt die genaueste Zeile: Modell vor Hersteller vor
+#             Standard. Ohne passende Zeile bleibt der Wert unverändert.
+#             Den genauen Kameranamen zeigt das Plugin vor dem Ändern an.
+# Art:        Luminanz (Luminanz-Rauschreduzierung) oder Farbe (Farb-Rauschreduzierung).
+# ISO:        unterhalb gilt der Lightroom-Standard (Luminanz 0, Farbe 25), an der
+#             unteren Grenze der erste Wert, oberhalb der zweite, dazwischen steigt
+#             er logarithmisch (je ISO-Verdopplung gleich viel). Wie Bulk Develop.
+# je +1 EV:   Zuschlag in Punkten, wenn die Belichtung in Lightroom angehoben wurde.
+# je +10 Tiefen: Zuschlag, wenn die Tiefen angehoben wurden: +10% in Prozent,
+#             +10 in Punkten.
+# höchstens:  Obergrenze.
+# nur bei Standard: ja = nur ändern, solange der Wert noch auf dem
+#             Lightroom-Standard steht (Luminanz 0, Farbe 25); von Hand gesetzte
+#             Werte bleiben. nein = immer auf den berechneten Wert setzen.
+#
+# Stichwort für alle geänderten Fotos (Zeile weglassen = kein Stichwort).
+
+Standard   | Luminanz | 1600-16000 | 0-30 | +10 | +10% | 50 | ja
+
+Nikon Z6_3 | Luminanz | 1600-64000 | 0-50 | +10 | +0   | 50 | nein
+Nikon Z6_3 | Farbe    | 1600-64000 | 0-50 | +10 | +10  | 50 | nein
+
+Stichwort  | auto-iso-update
