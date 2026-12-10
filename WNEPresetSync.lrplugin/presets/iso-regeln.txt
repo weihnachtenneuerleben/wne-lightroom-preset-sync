@@ -1,5 +1,5 @@
 # Rauschreduzierung nach ISO für WNE Preset Sync
-# (Zusatzmoduloptionen > WNE Rauschreduzierung nach ISO, ersetzt Bulk Develop).
+# (Datei > Plug-in-Extras > Rauschreduzierung nach ISO).
 # Gilt nur für Raw-Fotos (keine HDR-/Pano-DNGs).
 #
 # Eine Zeile je Kamera und Art (Luminanz oder Farbe), Felder mit | getrennt:
@@ -13,7 +13,7 @@
 # Art:        Luminanz (Luminanz-Rauschreduzierung) oder Farbe (Farb-Rauschreduzierung).
 # ISO:        unterhalb gilt der Lightroom-Standard (Luminanz 0, Farbe 25), an der
 #             unteren Grenze der erste Wert, oberhalb der zweite, dazwischen steigt
-#             er logarithmisch (je ISO-Verdopplung gleich viel). Wie Bulk Develop.
+#             er logarithmisch (je ISO-Verdopplung gleich viel).
 # je +1 EV:   Zuschlag in Punkten, wenn die Belichtung in Lightroom angehoben wurde.
 # je +10 Tiefen: Zuschlag, wenn die Tiefen angehoben wurden: +10% in Prozent,
 #             +10 in Punkten.
