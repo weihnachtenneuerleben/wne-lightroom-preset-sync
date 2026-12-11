@@ -47,13 +47,13 @@ Unten im Fenster steht, welches Paket gerade gilt.
 - Liegt ein WNE-Preset mit gleicher Kennung an anderer Stelle (z. B. vom Vorjahr unter „Benutzervorgaben“), wird diese Datei ins Backup verschoben und das Preset nach `WNE` gelegt. So erscheint es nur einmal.
 - Eine WNE-Datei mit anderem Inhalt wird vor dem Überschreiben gesichert.
 - Das Backup liegt unter `Adobe/Lightroom/WNE Preset Sync/Backup/<Zeitpunkt>`, mit dem ursprünglichen Ordnerpfad.
+- Nicht unterstützt: die Lightroom-Einstellung „Vorgaben mit Katalog speichern“. Dann liegen Presets beim Katalog, und das Plugin findet sie nicht.
 
 ## Datumsstichwort
 
 Das Plugin bringt die Nachbearbeitungsaktion **WNE Datumsstichwort** mit (Export-Dialog, links unter „Nachbearbeitungsaktionen“). Sie schreibt das Aufnahmedatum als Stichwort `JJJJMMTT`, z. B. `20261210`, in jede exportierte Datei, zusätzlich zu den vorhandenen Stichwörtern und ohne Doppel.
 
 Dafür liegt [ExifTool](https://exiftool.org/) von Phil Harvey im Plugin (Ordner `exiftool`, läuft mit dem Perl von macOS). Nur macOS.
-- Nicht erkannt wird „Vorgaben mit Katalog speichern“: Dann liegen Presets beim Katalog.
 
 ## Rauschreduzierung nach ISO
 
